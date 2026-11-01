@@ -1,0 +1,62 @@
+{
+  "name": "openclaw-cms",
+  "version": "0.3.0",
+  "description": "Browse and edit your OpenClaw agents’ prompts, skills and shared context in one web editor.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "index.js",
+    "openclaw.plugin.json",
+    "src/",
+    "public/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    ".env.example",
+    "docs/"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check src/server.js && node --check src/config.js && node --check src/files.js && node --check public/app.js && node --check public/search.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "install": {
+      "minHostVersion": ">=2026.10.9"
+    },
+    "compat": {
+      "pluginApi": ">=2026.10.9"
+    }
+  },
+  "dependencies": {
+    "@fastify/basic-auth": "^6.2.0",
+    "diff": "^9.0.0",
+    "fastify": "^5.0.0",
+    "js-tiktoken": "^1.0.21",
+    "markdown-it": "^14.1.0",
+    "monaco-editor": "^0.55.1"
+  },
+  "overrides": {
+    "dompurify": "^3.4.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coccoinomane/openclaw-cms.git"
+  },
+  "homepage": "https://github.com/coccoinomane/openclaw-cms#readme",
+  "bugs": {
+    "url": "https://github.com/coccoinomane/openclaw-cms/issues"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "cms",
+    "markdown",
+    "agents"
+  ]
+}

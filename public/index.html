@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenClaw CMS</title>
+  <link rel="stylesheet" href="/monaco/vs/editor/editor.main.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true" hidden></div>
+    <aside id="filePicker" class="sidebar" aria-label="Selettore file Markdown" tabindex="-1">
+      <div class="sidebar-inner">
+        <div class="drawer-topbar" aria-labelledby="drawerTitle">
+          <div>
+            <span class="drawer-eyebrow">Selezione file</span>
+            <strong id="drawerTitle" class="visually-hidden">Selettore file</strong>
+          </div>
+          <button id="sidebarClose" class="sidebar-close" type="button" aria-label="Chiudi file picker">×</button>
+        </div>
+        <section class="search-card" role="search" aria-labelledby="searchTitle">
+          <div class="search-heading">
+            <label id="searchTitle" for="filter">Cerca</label>
+            <span class="search-kbd" aria-hidden="true">/</span>
+          </div>
+          <div class="search-input-shell">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="filter" class="filter" type="search" placeholder="Cerca file, path, skill…" autocomplete="off" aria-describedby="searchStatus">
+            <button id="clearFilter" class="clear-filter" type="button" aria-label="Cancella ricerca" hidden>×</button>
+          </div>
+          <p id="searchStatus" class="search-status visually-hidden" aria-live="polite"></p>
+        </section>
+
+        <nav id="categoryTabs" class="category-tabs" aria-label="Filtra per categoria file"></nav>
+
+        <section class="explorer-card" aria-labelledby="explorerTitle">
+          <div class="explorer-card-header">
+            <h2 id="explorerTitle">File</h2>
+            <div id="fileCount" class="file-count" role="status" aria-live="polite">Caricamento…</div>
+          </div>
+          <div id="fileList" class="file-list" aria-live="polite" aria-label="File Markdown disponibili">
+            <div class="loading-list" role="status">Caricamento…</div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="toolbar" aria-label="Azioni editor">
+        <button id="sidebarToggle" class="mobile-menu-toggle" type="button" aria-controls="filePicker" aria-expanded="false" aria-label="Apri file picker">
+          <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="mobile-menu-text">File</span>
+        </button>
+        <div class="current-block">
+          <div id="currentPath" class="current-path">Seleziona un file</div>
+          <div id="meta" class="meta" aria-live="polite"></div>
+        </div>
+        <div class="actions">
+          <div id="saveStatus" class="save-status" aria-live="polite">Autosave inattivo</div>
+          <button id="copyLink" type="button" disabled>Copia link</button>
+        </div>
+      </section>
+
+      <section id="notice" class="notice hidden" aria-live="polite"></section>
+
+      <section class="editor-grid" aria-label="Area editor e pannello di verifica">
+        <div id="editor" class="editor-surface editor-disabled" aria-label="Editor Markdown" aria-disabled="true"></div>
+        <textarea id="editorFallback" class="editor-fallback hidden" spellcheck="false" aria-hidden="true" tabindex="-1"></textarea>
+        <div id="panel" class="panel" role="region" aria-label="Pannello di verifica">
+          <div class="panel-titlebar">
+            <div>
+              <strong>Pannello di verifica</strong>
+              <span>Preview automatica</span>
+            </div>
+          </div>
+          <div class="panel-body panel-body-empty">
+            <div class="empty-state" role="status">
+              <strong>Apri un file</strong>
+              <span>La preview Markdown si carica automaticamente.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/monaco/vs/loader.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

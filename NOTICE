@@ -1,0 +1,6 @@
+OpenClaw CMS
+
+Distributed under the MIT license. See LICENSE.
+
+Runtime dependencies retain their respective licenses. Monaco Editor is
+loaded from its installed npm package; its files are not vendored here.
