@@ -952,9 +952,10 @@ function syncEditorOptionsForViewport() {
   const touchEditor = isTouchEditorMode();
 
   state.editor.updateOptions({
-    fontSize: touchEditor ? 16 : 15,
+    fontSize: compact ? 14 : touchEditor ? 16 : 15,
     lineHeight: 24,
-    lineNumbersMinChars: compact ? 2 : 3,
+    lineNumbers: compact ? 'off' : 'on',
+    lineNumbersMinChars: 3,
     minimap: { enabled: false },
     glyphMargin: false,
     overviewRulerLanes: 0,

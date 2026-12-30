@@ -745,7 +745,7 @@ h1 {
   gap: 7px;
   padding: 6px 12px;
   border-radius: var(--r);
-  background: var(--sb);
+  background: var(--ok);
   color: var(--surface);
   font-weight: 500;
   pointer-events: none;
