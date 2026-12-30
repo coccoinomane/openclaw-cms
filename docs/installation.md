@@ -13,7 +13,7 @@ Both the package name and plugin ID are `openclaw-cms`. OpenClaw owns its servic
 ### Pinned GitHub release
 
 ```sh
-openclaw plugins install git:github.com/coccoinomane/openclaw-cms@v0.3.0 --no-enable
+openclaw plugins install git:github.com/coccoinomane/openclaw-cms@v0.4.0 --no-enable
 ```
 
 Review the third-party source warning and confirm interactively. In a noninteractive terminal, add `--force` only after reviewing and trusting this source. That flag also permits overwriting an existing install; it does not bypass install policy or capability consent.
@@ -22,11 +22,11 @@ Review the third-party source warning and confirm interactively. In a noninterac
 
 ### Release archive
 
-Download `openclaw-cms-0.3.0.tgz` and `SHA256SUMS` from the [v0.3.0 release](https://github.com/coccoinomane/openclaw-cms/releases/tag/v0.3.0). Verify the checksum in the download directory:
+Download `openclaw-cms-0.4.0.tgz` and `SHA256SUMS` from the [v0.4.0 release](https://github.com/coccoinomane/openclaw-cms/releases/tag/v0.4.0). Verify the checksum in the download directory:
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-openclaw plugins install npm-pack:./openclaw-cms-0.3.0.tgz --no-enable
+openclaw plugins install npm-pack:./openclaw-cms-0.4.0.tgz --no-enable
 ```
 
 On Linux, `sha256sum -c SHA256SUMS` is an equivalent checksum check. Use the attached npm tarball, not GitHub’s automatically generated source archive, for this `npm-pack:` command. The prefix selects OpenClaw’s managed npm dependency installation.
@@ -36,12 +36,12 @@ On Linux, `sha256sum -c SHA256SUMS` is an equivalent checksum check. Use the att
 ```sh
 git clone https://github.com/coccoinomane/openclaw-cms.git
 cd openclaw-cms
-git checkout v0.3.0
+git checkout v0.4.0
 npm ci
 npm run check
 npm test
 npm pack
-openclaw plugins install npm-pack:./openclaw-cms-0.3.0.tgz --no-enable
+openclaw plugins install npm-pack:./openclaw-cms-0.4.0.tgz --no-enable
 ```
 
 ## Authentication configuration

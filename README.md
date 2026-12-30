@@ -7,7 +7,7 @@ A fast, browser-based editor for the context your OpenClaw agents work with. Fin
 - **Discord and Telegram context.** Edit channel and topic Markdown used by the optional [Topic Context plugin](https://github.com/coccoinomane/openclaw-plugin-topic-context). Channel bindings and automatic injection require that plugin.
 - **Context shared across agents.** Edit shared Markdown; automatic injection requires the optional `shared-context-prompt` plugin, which is not bundled or currently available as a public standalone release. See [integrations](docs/configuration.md#optional-integrations).
 
-Monaco editing, autosave, Markdown preview, diffs and estimated token counts are built in. Files stay on your machine. The CMS has its own web page, independent of the OpenClaw Control UI. The current editor interface is in Italian.
+Monaco editing, autosave, Markdown preview, diffs and estimated token counts are built in. Files stay on your machine. The CMS has its own web page, independent of the OpenClaw Control UI. The editor interface is in English.
 
 ## Install and enable
 
@@ -16,7 +16,7 @@ Requires **OpenClaw 2026.10.9+** and **Node.js 24.22.1+**. Tested with OpenClaw 
 ### 1. Install without starting the CMS
 
 ```sh
-openclaw plugins install git:github.com/coccoinomane/openclaw-cms@v0.3.0 --no-enable
+openclaw plugins install git:github.com/coccoinomane/openclaw-cms@v0.4.0 --no-enable
 ```
 
 Review and confirm OpenClaw’s third-party source prompt. For an archive install or noninteractive setup, see the [installation guide](docs/installation.md). This release is distributed through GitHub, not npm.
