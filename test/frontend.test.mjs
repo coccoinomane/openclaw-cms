@@ -152,6 +152,7 @@ test('cancelled conflict recovery preserves edits and does not load or resave', 
   await makeConflict(h);
   assert.equal(await h.context.openFileGuarded('root/A.md'), false);
   assert.equal(h.confirmations.length, 1);
+  assert.match(h.confirmations[0], /Discard unsaved changes/);
   assert.equal(h.value, 'my draft');
   assert.equal(h.requests.length, 1);
   h.context.scheduleAutosave();

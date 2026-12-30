@@ -30,12 +30,12 @@ test('workspace groups follow SOUL.md presence and update without a restart', as
   ] }, {}, dir);
   const store = createFileStore(config);
   let data = await store.list();
-  assert.deepEqual(data.sidebar.groups.find(g => g.header === 'Agenti personali').chips.map(c => c.key), ['person']);
-  assert.deepEqual(data.sidebar.groups.find(g => g.header === 'Sotto-agenti').chips.map(c => c.key), ['worker']);
+  assert.deepEqual(data.sidebar.groups.find(g => g.header === 'Personal agents').chips.map(c => c.key), ['person']);
+  assert.deepEqual(data.sidebar.groups.find(g => g.header === 'Sub-agents').chips.map(c => c.key), ['worker']);
   await put(dir, 'worker/SOUL.md');
   data = await store.list();
-  assert.equal(data.sidebar.groups.some(g => g.header === 'Sotto-agenti'), false);
-  assert.equal(data.sidebar.groups.find(g => g.header === 'Agenti personali').chips.length, 2);
+  assert.equal(data.sidebar.groups.some(g => g.header === 'Sub-agents'), false);
+  assert.equal(data.sidebar.groups.find(g => g.header === 'Personal agents').chips.length, 2);
 });
 
 test('SOUL symlinks do not classify an agent as personal; explicit types override', async t => {
@@ -45,11 +45,11 @@ test('SOUL symlinks do not classify an agent as personal; explicit types overrid
   await fs.symlink(path.join(dir, 'person/SOUL.md'), path.join(dir, 'worker/SOUL.md'));
   const root = { id: 'worker', path: path.join(dir, 'worker'), kind: 'workspace' };
   let store = createFileStore(normalizeConfig({ auth, autoDiscover: false, roots: [root] }, {}, dir));
-  assert.ok((await store.list()).sidebar.groups.some(g => g.header === 'Sotto-agenti'));
+  assert.ok((await store.list()).sidebar.groups.some(g => g.header === 'Sub-agents'));
   store = createFileStore(normalizeConfig({ auth, autoDiscover: false, roots: [{ ...root, agentType: 'personal' }, { id: 'person', path: path.join(dir, 'person'), kind: 'workspace', agentType: 'sub-agent' }] }, {}, dir));
   const data = await store.list();
-  assert.equal(data.sidebar.groups.find(g => g.header === 'Agenti personali').chips[0].key, 'worker');
-  assert.equal(data.sidebar.groups.find(g => g.header === 'Sotto-agenti').chips[0].key, 'person');
+  assert.equal(data.sidebar.groups.find(g => g.header === 'Personal agents').chips[0].key, 'worker');
+  assert.equal(data.sidebar.groups.find(g => g.header === 'Sub-agents').chips[0].key, 'person');
   assert.throws(() => normalizeConfig({ auth, roots: [{ ...root, agentType: 'other' }] }, {}, dir));
 });
 
@@ -61,6 +61,8 @@ test('one extra-skills chip groups several folders while preserving virtual file
   const config = normalizeConfig({ auth }, { skills: { load: { extraDirs: dirs } } }, dir);
   const store = createFileStore(config);
   const data = await store.list();
+  assert.equal(data.sidebar.groups.find(g => g.key === 'all').label, 'All');
+  assert.ok(data.sidebar.groups.some(g => g.header === 'Shared context'));
   const extraChips = chips(data).filter(c => c.key.startsWith('extra-skills'));
   assert.deepEqual(extraChips, [{ key: 'extra-skills', label: 'Extra skills' }]);
   assert.deepEqual(data.sidebar.extraSkillRoots, ['extra-skills-1', 'extra-skills-2']);
