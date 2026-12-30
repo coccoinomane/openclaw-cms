@@ -35,8 +35,8 @@ function harness() {
     confirmResult: false,
     setNotice: (...args) => notices.push(args), syncDeepLink: (...args) => links.push(args),
     focusEditor() {}, updateSaveStatus() {}, setEditorEnabled() {}, expandFoldersForPath() {},
-    formatTokenCount: () => '1', setPanel() {}, emptyStateHtml() {}, updateDirtyState() {},
-    showPreview: async () => {}, renderFileList() {}, isMobileSidebar: () => false,
+    formatTokenCount: () => '1', setPanel() {}, updateDirtyState() {},
+    renderFileList() {}, isMobileSidebar: () => false,
     loadFiles: async () => {}, els: { currentPath: {}, meta: {} },
   });
   vm.runInContext('"use strict";\n' + source.match(/^const state = \{[^]*?^};/m)[0] + '\nglobalThis.state = state;\n' + functions, context);
@@ -45,6 +45,97 @@ function harness() {
     get value() { return value; }, set value(next) { value = next; } };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function panelHarness() {
+  const h = harness();
+  const node = () => ({ setAttribute() {}, removeAttribute() {}, replaceChildren() { this.innerHTML = ''; } });
+  Object.assign(h.context, { AbortController, document: { hidden: false } });
+  for (const id of ['panel', 'panelTitle', 'panelResize', 'panelBody', 'detailsToggle', 'previewToggle', 'details', 'preview', 'fileName', 'fileInfo', 'githubLink']) {
+    h.context.els[id] = node();
+  }
+  h.state.current.size = 10;
+  for (const name of ['isMarkdown', 'escapeHtml', 'baseName', 'folderName', 'renderDetails', 'loadGithubLink', 'setPanel', 'showPreview', 'refreshCurrentFile']) {
+    const fn = source.match(new RegExp('^(?:async )?function ' + name + '\\([^]*?^}', 'm'));
+    vm.runInContext(fn[0], h.context);
+  }
+  return h;
+}
+
+test('the first document opens Details without requesting a Markdown preview', async () => {
+  const { context, requests, state } = panelHarness();
+  state.current = null;
+  const opening = context.openFile('root/notes.md');
+  const result = payload('root/notes.md');
+  result.file.size = 4;
+  requests[0].resolve(result);
+  assert.equal(await opening, true);
+  assert.equal(state.panelMode, 'details');
+  assert.equal(context.els.panel.hidden, false);
+  assert.equal(context.els.details.hidden, false);
+  assert.equal(context.els.preview.hidden, true);
+  assert.equal(context.els.detailsToggle.tabIndex, 0);
+  assert.equal(context.els.previewToggle.tabIndex, -1);
+  assert.deepEqual(requests.map(r => r.url.split('?')[0]), ['/api/file', '/api/github']);
+});
+
+test('mobile opens the document without fetching panel data', async () => {
+  const { context, requests, state } = panelHarness();
+  state.current = null;
+  context.isMobileSidebar = () => true;
+  context.setSidebarOpen = () => {};
+  const opening = context.openFile('root/notes.md');
+  requests[0].resolve(payload('root/notes.md'));
+  assert.equal(await opening, true);
+  assert.equal(context.els.panel.hidden, true);
+  assert.equal(requests.length, 1);
+});
+
+test('opening, saving and reloading from disk do not render a closed panel', async () => {
+  const { context, requests, state } = panelHarness();
+  const opening = context.openFile('root/B.md');
+  requests[0].resolve(payload('root/B.md'));
+  assert.equal(await opening, true);
+  assert.equal(context.els.panel.hidden, true);
+  context.setEditorValue('updated');
+  const saving = context.saveCurrent();
+  requests[1].resolve({ hash: 'changed' });
+  assert.equal(await saving, true);
+  const refresh = context.refreshCurrentFile();
+  requests[2].resolve(payload('root/B.md', 'external'));
+  await refresh;
+  assert.equal(state.original, 'external');
+  assert.deepEqual(requests.map(r => r.url.split('?')[0]), ['/api/file', '/api/save', '/api/file']);
+});
+
+test('switching or closing cancels pending requests and discards late results', async () => {
+  const { context, requests } = panelHarness();
+  context.setPanel('preview');
+  await context.showPreview();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/preview');
+  context.setPanel('details');
+  assert.equal(requests[0].options.signal.aborted, true);
+  context.setPanel(null);
+  assert.equal(requests[1].options.signal.aborted, true);
+  requests[0].resolve({ html: '<h1>Stale</h1>' });
+  requests[1].resolve({ url: 'https://github.com/demo/repo' });
+  await tick();
+  assert.equal(context.els.preview.innerHTML, '');
+  assert.equal(context.els.githubLink.hidden, true);
+});
+
+test('Details accepts other file types without offering Markdown preview', async () => {
+  const { context, state, requests } = panelHarness();
+  state.current.path = 'root/<img>/file.txt';
+  context.setPanel('preview');
+  assert.equal(context.els.previewToggle.hidden, true);
+  assert.equal(context.els.details.hidden, false);
+  assert.match(context.els.fileInfo.innerHTML, /TXT/);
+  assert.match(context.els.fileInfo.innerHTML, /&lt;img&gt;/);
+  await context.showPreview();
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].url, /^\/api\/github\?/);
+});
 
 test('navigation preserves edits entered while the file request is pending', async () => {
   const h = harness();

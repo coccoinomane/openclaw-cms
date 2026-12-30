@@ -12,7 +12,7 @@ const DRAWER_FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 const MONACO_THEME = 'openclaw-cms';
-const AUTO_PREVIEW_INTERVAL_MS = 5000;
+const REFRESH_INTERVAL_MS = 5000;
 const AUTOSAVE_DEBOUNCE_MS = 1200;
 const AUTOSAVE_RETRY_MS = 5000;
 const EDITOR_TOUCH_SCROLL_SPEED = 1.65;
@@ -36,14 +36,13 @@ const state = {
   monaco: null,
   editor: null,
   model: null,
-  autoPreviewTimer: null,
-  previewRequestId: 0,
-  lastPreviewPath: '',
-  lastPreviewContent: '',
+  panelMode: null,
+  panelRequest: null,
+  lastPreviewContent: null,
   diskRefreshInFlight: false,
   autosaveTimer: null,
   savePromise: null,
-  lastSavedAt: null,
+  saveToastTimer: null,
   autosaveError: '',
   lastExternalChangeHash: '',
   lastAutoRefreshError: '',
@@ -66,6 +65,19 @@ const els = {
   editorHost: document.querySelector('#editor'),
   editorFallback: document.querySelector('#editorFallback'),
   panel: document.querySelector('#panel'),
+  panelDrawer: document.querySelector('#panelDrawer'),
+  panelOpen: document.querySelector('#panelOpen'),
+  mobileFileName: document.querySelector('#mobileFileName'),
+  panelBody: document.querySelector('#panelBody'),
+  panelClose: document.querySelector('#panelClose'),
+  panelResize: document.querySelector('#panelResize'),
+  detailsToggle: document.querySelector('#detailsToggle'),
+  previewToggle: document.querySelector('#previewToggle'),
+  details: document.querySelector('#details'),
+  fileName: document.querySelector('#fileName'),
+  fileInfo: document.querySelector('#fileInfo'),
+  githubLink: document.querySelector('#githubLink'),
+  preview: document.querySelector('#preview'),
   notice: document.querySelector('#notice'),
   saveStatus: document.querySelector('#saveStatus'),
   copyLink: document.querySelector('#copyLink'),
@@ -136,40 +148,25 @@ function hasPendingSave() {
   return Boolean(state.current) && (state.saving || Boolean(state.autosaveTimer) || isDirty());
 }
 
-function formatSaveTime(date) {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-function updateSaveStatus() {
-  if (!els.saveStatus) return;
-
-  let message = 'Autosave off';
-  let kind = '';
-
-  if (state.current) {
-    if (state.current.readOnly) {
-      message = 'Read-only';
-    } else if (state.saving) {
-      message = 'Autosave: saving…';
-      kind = 'pending';
-    } else if (state.autosaveError) {
-      message = 'Autosave failed';
-      kind = 'error';
-    } else if (isDirty() || state.autosaveTimer) {
-      message = 'Autosave: changes pending';
-      kind = 'pending';
-    } else if (state.lastSavedAt) {
-      message = `Autosaved at ${formatSaveTime(state.lastSavedAt)}`;
-      kind = 'ok';
-    } else {
-      message = 'Autosave on';
-      kind = 'ok';
-    }
+function updateSaveStatus(saved = false) {
+  const { current, autosaveError, saveConflict } = state;
+  if (!current || current.readOnly || autosaveError || saveConflict || isDirty()) {
+    window.clearTimeout(state.saveToastTimer);
+    state.saveToastTimer = null;
+    els.saveStatus.textContent = current?.readOnly ? 'Read-only' : '';
+    els.saveStatus.classList.remove('saved');
+  } else if (saved) {
+    window.clearTimeout(state.saveToastTimer);
+    els.saveStatus.textContent = 'Saved';
+    els.saveStatus.classList.add('saved');
+    state.saveToastTimer = window.setTimeout(() => {
+      els.saveStatus.textContent = '';
+      els.saveStatus.classList.remove('saved');
+      state.saveToastTimer = null;
+    }, 2000);
+  } else if (!state.saveToastTimer) {
+    els.saveStatus.textContent = '';
   }
-
-  els.saveStatus.textContent = message;
-  els.saveStatus.className = `save-status ${kind}`.trim();
 }
 
 function scheduleAutosave({ delay = AUTOSAVE_DEBOUNCE_MS } = {}) {
@@ -243,6 +240,8 @@ function focusDrawerSearch() {
 
 function syncSidebarMode() {
   const mobile = isMobileSidebar();
+  if (mobile) els.panelOpen.setAttribute('aria-haspopup', 'dialog');
+  else els.panelOpen.removeAttribute('aria-haspopup');
   const open = mobile && state.sidebarOpen;
 
   if (!mobile) state.sidebarOpen = false;
@@ -405,53 +404,94 @@ function handleEditorGestureTap(event) {
   focusEditorAtClientPoint(event.pageX, event.pageY);
 }
 
-const PANEL_COPY = {
-  empty: {
-    title: 'Review panel',
-    detail: 'Automatic preview and local diff',
-    label: 'Review panel',
-  },
-  preview: {
-    title: 'Preview',
-    detail: '',
-    label: 'Markdown preview',
-  },
-  diff: {
-    title: 'Local diff',
-    detail: 'Changes since the last save',
-    label: 'File diff',
-  },
-};
-
-function emptyStateHtml(title, detail = '') {
-  return `
-    <div class="empty-state" role="status">
-      <strong>${escapeHtml(title)}</strong>
-      ${detail ? `<span>${escapeHtml(detail)}</span>` : ''}
-    </div>
-  `;
+function isMarkdown(file) {
+  return /\.(md|markdown)$/i.test(file.path);
 }
 
-function setPanel(mode, bodyHtml) {
-  const copy = PANEL_COPY[mode] || PANEL_COPY.empty;
-  const isEmpty = mode === 'empty';
-  els.panel.dataset.mode = mode;
-  els.panel.setAttribute('aria-label', copy.label);
-  els.panel.innerHTML = `
-    <div class="panel-titlebar">
-      <div>
-        <strong>${escapeHtml(copy.title)}</strong>
-        ${copy.detail ? `<span>${escapeHtml(copy.detail)}</span>` : ''}
-      </div>
-    </div>
-    <div class="panel-body ${isEmpty ? 'panel-body-empty' : ''}">
-      ${bodyHtml}
-    </div>
-  `;
+function renderDetails() {
+  const file = state.current;
+  const name = baseName(file.path);
+  const extension = name.includes('.') ? name.split('.').pop().toUpperCase() : '';
+  const info = [
+    ['Type', isMarkdown(file) ? 'Markdown' : extension || 'File'],
+    ['Location', folderName(file.path)],
+    ['Access', file.readOnly ? 'Read-only' : 'Can edit'],
+    ['Size', file.size.toLocaleString('en-US') + (file.size === 1 ? ' byte' : ' bytes')],
+    ['Modified', new Date(file.mtime).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })],
+    ['Estimated tokens', formatTokenCount(file.tokens)],
+  ];
+  els.fileName.textContent = name;
+  els.fileInfo.innerHTML = info.map(([key, value]) =>
+    `<dt>${key}</dt><dd>${escapeHtml(value)}</dd>`
+  ).join('');
 }
 
-function setEmptyPanel(title, detail = '') {
-  setPanel('empty', emptyStateHtml(title, detail));
+async function loadGithubLink(path) {
+  state.panelRequest = new AbortController();
+  const { signal } = state.panelRequest;
+  try {
+    const { url } = await api('/api/github?path=' + encodeURIComponent(path), { signal });
+    if (!signal.aborted && url) {
+      els.githubLink.href = url;
+      els.githubLink.hidden = false;
+    }
+  } catch {
+    // File details remain available without Git metadata.
+  }
+}
+
+function setPanel(mode) {
+  const markdown = isMarkdown(state.current);
+  if (mode === 'preview' && !markdown) mode = 'details';
+  state.panelRequest?.abort();
+  state.panelMode = mode;
+  state.lastPreviewContent = null;
+  els.previewToggle.hidden = !markdown;
+  for (const [tab, selected] of [[els.detailsToggle, mode === 'details'], [els.previewToggle, mode === 'preview']]) {
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  els.panel.hidden = els.panelResize.hidden = !mode;
+  els.details.hidden = mode !== 'details';
+  els.preview.hidden = mode !== 'preview';
+  els.preview.replaceChildren();
+  els.githubLink.hidden = true;
+  els.githubLink.removeAttribute('href');
+  if (!mode) return;
+
+  els.panelBody.scrollTop = 0;
+  if (mode === 'details') {
+    renderDetails();
+    loadGithubLink(state.current.path);
+  } else {
+    els.preview.textContent = 'Loading preview…';
+    showPreview();
+  }
+}
+
+function closePanel() {
+  if (els.panelDrawer.open) {
+    els.panelDrawer.close();
+    els.panelResize.after(els.panel);
+  }
+  setPanel(null);
+  els.panelOpen.focus({ preventScroll: true });
+}
+
+function resizePanel(percent) {
+  const size = Math.max(30, Math.min(65, Math.round(percent)));
+  els.panel.style.flexBasis = size + '%';
+  els.panelResize.setAttribute('aria-valuenow', String(size));
+}
+
+function handleResizeKey(event) {
+  const size = Number(els.panelResize.getAttribute('aria-valuenow'));
+  if (event.key === 'ArrowLeft') resizePanel(size + 2);
+  else if (event.key === 'ArrowRight') resizePanel(size - 2);
+  else if (event.key === 'Home') resizePanel(30);
+  else if (event.key === 'End') resizePanel(65);
+  else return;
+  event.preventDefault();
 }
 
 async function api(path, options = {}) {
@@ -872,6 +912,7 @@ function syncDeepLink(path, { replace = false } = {}) {
 
 function syncEditorEmptyState() {
   const hasFile = Boolean(state.current);
+  els.mobileFileName.textContent = hasFile ? baseName(state.current.path) : 'Select a file';
   els.editorHost.classList.toggle('editor-empty', !hasFile);
   els.editorHost.classList.toggle('editor-disabled', !hasFile);
   els.editorHost.dataset.placeholder = hasFile
@@ -883,6 +924,12 @@ function syncEditorEmptyState() {
 function setEditorEnabled(enabled) {
   const isEnabled = Boolean(enabled);
   els.copyLink.disabled = !isEnabled;
+  els.panelOpen.disabled = !isEnabled;
+  if (copyFeedbackTimer && els.currentPath.textContent !== state.current?.path) {
+    window.clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = null;
+    els.copyLink.querySelector('span').textContent = 'Copy link';
+  }
 
   if (state.editor) {
     state.editor.updateOptions({
@@ -905,7 +952,7 @@ function syncEditorOptionsForViewport() {
   const touchEditor = isTouchEditorMode();
 
   state.editor.updateOptions({
-    fontSize: touchEditor ? 16 : 15,
+    fontSize: compact ? 14 : touchEditor ? 16 : 15,
     lineHeight: 24,
     lineNumbersMinChars: compact ? 2 : 3,
     minimap: { enabled: false },
@@ -931,13 +978,13 @@ function updateDirtyState() {
   }
 
   const changed = isDirty();
+  els.mobileFileName.textContent = baseName(state.current.path) + (changed ? ' *' : '');
   els.currentPath.textContent = `${state.current.path}${changed ? ' *' : ''}`;
   document.title = `${changed ? '* ' : ''}${state.current.path} · OpenClaw CMS`;
   updateSaveStatus();
 }
 
 function handleEditorContentChange() {
-  if (state.autosaveError) state.autosaveError = '';
   updateDirtyState();
   scheduleAutosave();
 }
@@ -1098,8 +1145,14 @@ async function openFile(path, options = {}) {
   clearAutosaveTimer();
   state.autosaveError = '';
   state.saveConflict = false;
-  state.lastSavedAt = null;
+  if (state.saveToastTimer) {
+    window.clearTimeout(state.saveToastTimer);
+    state.saveToastTimer = null;
+    els.saveStatus.textContent = '';
+    els.saveStatus.classList.remove('saved');
+  }
   if (!preserveNotice) setNotice('');
+  const panelMode = state.current ? state.panelMode : (isMobileSidebar() ? null : 'details');
   state.current = payload.file;
   state.original = payload.content;
   state.baseHash = payload.hash;
@@ -1110,13 +1163,11 @@ async function openFile(path, options = {}) {
   expandFoldersForPath(payload.file.path);
   els.currentPath.textContent = payload.file.path;
   els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modified ${new Date(payload.file.mtime).toLocaleString('en-US')}`;
-  setPanel('preview', emptyStateHtml('Loading preview…', 'Updates automatically every 5 seconds.'));
+  setPanel(panelMode);
 
   syncDeepLink(payload.file.path, { replace: replaceUrl || skipUrl });
 
   updateDirtyState();
-  await showPreview({ force: true });
-  if (requestId !== state.navigationRequestId) return false;
   renderFileList({ scrollActive: true });
 
   if (isMobileSidebar()) {
@@ -1135,29 +1186,24 @@ async function openFileGuarded(path, options = {}) {
   return openFile(path, { ...options, requestId });
 }
 
-async function showPreview({ force = false } = {}) {
-  if (!state.current) return;
-  const previewPath = state.current.path;
-  const previewContent = getEditorValue();
-
-  if (
-    !force &&
-    els.panel.dataset.mode === 'preview' &&
-    state.lastPreviewPath === previewPath &&
-    state.lastPreviewContent === previewContent
-  ) return;
-
-  const requestId = ++state.previewRequestId;
-  const payload = await api('/api/preview', {
-    method: 'POST',
-    body: JSON.stringify({ content: previewContent }),
-  });
-
-  if (requestId !== state.previewRequestId || state.current?.path !== previewPath) return;
-
-  state.lastPreviewPath = previewPath;
-  state.lastPreviewContent = previewContent;
-  setPanel('preview', `<article class="preview">${payload.html}</article>`);
+async function showPreview() {
+  if (state.panelMode !== 'preview' || !isMarkdown(state.current) || document.hidden) return;
+  const content = getEditorValue();
+  if (state.lastPreviewContent === content) return;
+  state.lastPreviewContent = content;
+  state.panelRequest?.abort();
+  state.panelRequest = new AbortController();
+  const { signal } = state.panelRequest;
+  try {
+    const payload = await api('/api/preview', {
+      method: 'POST', signal, body: JSON.stringify({ content }),
+    });
+    if (!signal.aborted) els.preview.innerHTML = payload.html;
+  } catch (error) {
+    if (signal.aborted) return;
+    state.lastPreviewContent = null;
+    els.preview.textContent = 'Preview failed: ' + error.message;
+  }
 }
 
 async function checkCurrentFileForChanges() {
@@ -1197,7 +1243,7 @@ async function checkCurrentFileForChanges() {
     els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modified ${new Date(payload.file.mtime).toLocaleString('en-US')}`;
     updateDirtyState();
     renderFileList({ scrollActive: false });
-    await showPreview({ force: true });
+    if (state.panelMode === 'details') renderDetails();
     setNotice('File reloaded from disk.', 'ok');
   } catch (error) {
     if (!state.current || state.current.path !== currentPath || state.saving || state.contentRevision !== revision || state.baseHash !== baseHash) return;
@@ -1210,52 +1256,24 @@ async function checkCurrentFileForChanges() {
   }
 }
 
-async function autoPreviewTick() {
+async function refreshCurrentFile() {
   if (!state.current || document.hidden) return;
   await checkCurrentFileForChanges();
-  if (!state.current || els.panel.dataset.mode !== 'preview') return;
-  await showPreview();
+  if (state.panelMode === 'preview') await showPreview();
 }
 
-function startAutoPreviewChecks() {
-  if (state.autoPreviewTimer) return;
-  state.autoPreviewTimer = window.setInterval(() => {
-    autoPreviewTick().catch((error) => {
-      if (state.lastAutoRefreshError !== error.message) {
-        state.lastAutoRefreshError = error.message;
-        setNotice(`Automatic preview failed: ${error.message}`, 'error');
-      }
-    });
-  }, AUTO_PREVIEW_INTERVAL_MS);
-}
-
-async function showDiff() {
-  if (!state.current) return;
-  const payload = await api('/api/diff', {
-    method: 'POST',
-    body: JSON.stringify({ path: state.current.path, content: getEditorValue() }),
-  });
-  const diffHtml = payload.diff.map((part) => {
-    const cls = part.added ? 'added' : part.removed ? 'removed' : '';
-    const prefix = part.added ? '+ ' : part.removed ? '- ' : '  ';
-    return `<pre class="diff-line ${cls}">${escapeHtml(prefix + part.value)}</pre>`;
-  }).join('');
-
-  setPanel(
-    'diff',
-    diffHtml
-      ? `<div class="diff-view">${diffHtml}</div>`
-      : emptyStateHtml('No differences', 'The editor matches the saved file.')
-  );
-}
-
+let copyFeedbackTimer;
 async function copyDeepLink() {
   if (!state.current) return;
   const url = buildDeepLinkUrl(state.current.path).toString();
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(url);
-    setNotice('Link copied to clipboard.', 'ok');
+    if (url !== buildDeepLinkUrl(state.current.path).toString()) return;
+    const label = els.copyLink.querySelector('span');
+    label.textContent = 'Copied';
+    window.clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = window.setTimeout(() => { label.textContent = 'Copy link'; }, 1800);
   } catch {
     setNotice(`Direct link:\n${url}`);
   }
@@ -1299,13 +1317,16 @@ async function performSaveCurrent({ automatic = true } = {}) {
     state.original = nextContent;
     state.saveConflict = false;
     state.baseHash = payload.hash || state.baseHash;
-    state.lastSavedAt = new Date();
+    if (automatic) {
+      if (hadAutosaveError) setNotice('');
+      updateSaveStatus(true);
+    }
     state.lastExternalChangeHash = '';
 
     try {
       await loadFiles({ scrollActive: false });
       const refreshed = state.files.find((file) => file.path === savedPath);
-      if (refreshed) state.current = refreshed;
+      if (refreshed) state.current = { ...refreshed, tokens: payload.tokens ?? state.current.tokens };
       if (state.current?.path === savedPath) {
         const tokens = payload.tokens ?? state.current.tokens;
         els.currentPath.textContent = state.current.path;
@@ -1315,13 +1336,10 @@ async function performSaveCurrent({ automatic = true } = {}) {
       console.warn('Could not refresh metadata after saving:', metadataError);
     }
 
-    showPreview({ force: true }).catch((previewError) => {
-      state.lastAutoRefreshError = previewError.message;
-    });
+    if (state.panelMode === 'details') renderDetails();
+    if (state.panelMode === 'preview') showPreview();
 
-    if (!automatic || hadAutosaveError) {
-      setNotice(automatic ? 'Autosave resumed.' : payload.message, 'ok');
-    }
+    if (!automatic) setNotice(payload.message, 'ok');
     return true;
   } catch (error) {
     state.autosaveError = error.message;
@@ -1362,7 +1380,7 @@ function isSaveShortcut(event) {
 function handleGlobalKeydown(event) {
   const rawKey = String(event.key || '');
   if (
-    rawKey === '/' &&
+    rawKey === '/' && !els.panelDrawer.open &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
@@ -1447,6 +1465,53 @@ els.sidebarClose.addEventListener('click', () => setSidebarOpen(false));
 els.sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
 els.clearFilter.addEventListener('click', () => clearSearch());
 els.copyLink.addEventListener('click', () => copyDeepLink().catch((error) => setNotice(error.message, 'error')));
+els.panelOpen.addEventListener('click', () => {
+  setPanel('details');
+  if (isMobileSidebar()) {
+    els.panelDrawer.append(els.panel);
+    els.panelDrawer.showModal();
+  }
+  els.detailsToggle.focus({ preventScroll: true });
+});
+els.panelDrawer.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closePanel();
+});
+els.panelDrawer.addEventListener('click', (event) => {
+  if (event.target === els.panelDrawer) closePanel();
+});
+for (const [mode, button] of [['details', els.detailsToggle], ['preview', els.previewToggle]]) {
+  button.addEventListener('click', () => {
+    if (state.panelMode !== mode) setPanel(mode);
+  });
+  button.addEventListener('keydown', (event) => {
+    if (els.previewToggle.hidden) return;
+    let target;
+    if (event.key === 'Home') target = els.detailsToggle;
+    else if (event.key === 'End') target = els.previewToggle;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      target = button === els.detailsToggle ? els.previewToggle : els.detailsToggle;
+    } else return;
+    event.preventDefault();
+    target.focus();
+  });
+}
+els.panelClose.addEventListener('click', closePanel);
+els.panelResize.addEventListener('keydown', handleResizeKey);
+els.panelResize.addEventListener('pointerdown', (event) => {
+  if (event.button === 0) els.panelResize.setPointerCapture(event.pointerId);
+});
+els.panelResize.addEventListener('pointermove', (event) => {
+  if (!els.panelResize.hasPointerCapture(event.pointerId)) return;
+  const box = els.panel.parentElement.getBoundingClientRect();
+  resizePanel(100 * (box.right - event.clientX) / box.width);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.panelMode && !els.panelDrawer.open && !state.sidebarOpen && !event.defaultPrevented && !shouldIgnoreSearchShortcutTarget(event.target)) {
+    event.preventDefault();
+    closePanel();
+  }
+});
 els.editorFallback.addEventListener('input', handleEditorContentChange);
 els.editorHost.addEventListener('-monaco-gesturechange', handleEditorGestureChange, { capture: true });
 els.editorHost.addEventListener('-monaco-gesturetap', handleEditorGestureTap, { capture: true });
@@ -1456,7 +1521,17 @@ window.addEventListener('keydown', handleGlobalKeydown, { capture: true });
 window.addEventListener('resize', syncEditorOptionsForViewport);
 
 if (MOBILE_SIDEBAR_MEDIA) {
+  let desktopPanelMode = 'details';
   const handleSidebarMediaChange = () => {
+    if (state.current) {
+      if (isMobileSidebar()) {
+        desktopPanelMode = state.panelMode;
+        if (state.panelMode) closePanel();
+      } else {
+        if (els.panelDrawer.open) closePanel();
+        setPanel(desktopPanelMode);
+      }
+    }
     syncSidebarMode();
     syncEditorOptionsForViewport();
   };
@@ -1490,7 +1565,7 @@ async function init() {
   syncEditorEmptyState();
 
   await initMonaco();
-  startAutoPreviewChecks();
+  window.setInterval(refreshCurrentFile, REFRESH_INTERVAL_MS);
 
   try {
     await loadFiles({ showLoading: true, scrollActive: false });

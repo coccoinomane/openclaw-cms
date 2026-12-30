@@ -10,6 +10,7 @@ import MarkdownIt from 'markdown-it';
 import { diffLines } from 'diff';
 import { encodingForModel, getEncoding } from 'js-tiktoken';
 import { normalizeConfig } from './config.js';
+import { githubFileUrl } from './github.js';
 import { createFileStore, hashText as sha256 } from './files.js';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -247,6 +248,10 @@ app.get('/api/files', async () => ({ ok: true, ...await store.list() }));
 app.get('/api/file', async (request) => {
   const { file, content, hash } = await store.read(request.query?.path);
   return { ok: true, file: { ...store.publicFile(file), tokens: await tokenCountForFile(file, content) }, content, hash };
+});
+app.get('/api/github', async (request) => {
+  const { file } = await store.read(request.query?.path);
+  return { ok: true, url: await githubFileUrl(file.abs) };
 });
 app.post('/api/preview', async (request) => ({ ok: true, html: md.render(bodyContent(request)) }));
 app.post('/api/diff', async (request) => {

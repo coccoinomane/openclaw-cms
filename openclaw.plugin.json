@@ -2,7 +2,7 @@
   "id": "openclaw-cms",
   "name": "OpenClaw CMS",
   "description": "A loopback web editor for OpenClaw workspace, skill, context, and topic files.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "categories": [
     "context"
   ],
