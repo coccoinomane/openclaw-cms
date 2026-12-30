@@ -29,7 +29,7 @@ const state = {
   sidebarConfig: null,
   expandedSections: new Set(),
   expandedSkills: new Set(),
-  expandedChipGroups: new Set(['Agenti personali', 'Sotto-agenti']),
+  expandedChipGroups: new Set(['Personal agents', 'Sub-agents']),
   sidebarOpen: false,
   saving: false,
   monaco: null,
@@ -115,8 +115,8 @@ function isDirty() {
 
 function formatTokenCount(tokens) {
   const value = Number(tokens);
-  if (!Number.isFinite(value)) return 'token non disponibili';
-  return `${value.toLocaleString('it-IT')} token`;
+  if (!Number.isFinite(value)) return 'Token count unavailable';
+  return `${value.toLocaleString('en-US')} ${value === 1 ? 'token' : 'tokens'}`;
 }
 
 function setNotice(message, kind = '') {
@@ -137,32 +137,32 @@ function hasPendingSave() {
 
 function formatSaveTime(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function updateSaveStatus() {
   if (!els.saveStatus) return;
 
-  let message = 'Autosave inattivo';
+  let message = 'Autosave off';
   let kind = '';
 
   if (state.current) {
     if (state.current.readOnly) {
-      message = 'Sola lettura';
+      message = 'Read-only';
     } else if (state.saving) {
-      message = 'Autosave: salvataggio…';
+      message = 'Autosave: saving…';
       kind = 'pending';
     } else if (state.autosaveError) {
-      message = 'Autosave: errore';
+      message = 'Autosave failed';
       kind = 'error';
     } else if (isDirty() || state.autosaveTimer) {
-      message = 'Autosave: modifiche in attesa';
+      message = 'Autosave: changes pending';
       kind = 'pending';
     } else if (state.lastSavedAt) {
-      message = `Autosave: salvato ${formatSaveTime(state.lastSavedAt)}`;
+      message = `Autosaved at ${formatSaveTime(state.lastSavedAt)}`;
       kind = 'ok';
     } else {
-      message = 'Autosave attivo';
+      message = 'Autosave on';
       kind = 'ok';
     }
   }
@@ -222,13 +222,13 @@ async function saveBeforeNavigation(actionLabel) {
   if (!hasPendingSave()) return true;
 
   if (!state.saveConflict) {
-    setNotice(`Salvataggio automatico prima di ${actionLabel}…`);
+    setNotice(`Saving before ${actionLabel}…`);
     if (await flushPendingSave()) return true;
   }
-  if (state.saveConflict && window.confirm('Il file è cambiato su disco. Scartare le modifiche non salvate e caricare il file richiesto? Annulla per conservare e copiare le tue modifiche.')) {
+  if (state.saveConflict && window.confirm('The file changed on disk. Discard unsaved changes and open the requested file? Cancel to keep and copy your edits.')) {
     return true;
   }
-  setNotice('Resto sul file attuale per conservare le modifiche. In caso di conflitto, riapri il file e conferma solo se vuoi scartarle.', 'error');
+  setNotice('Your edits are still open. To resolve a conflict, copy your edits, then reopen the file and confirm that you want to discard the draft.', 'error');
   focusEditor();
   return false;
 }
@@ -251,7 +251,7 @@ function syncSidebarMode() {
   els.sidebarBackdrop.hidden = !open;
   els.sidebarBackdrop.classList.toggle('is-visible', open);
   els.sidebarToggle.setAttribute('aria-expanded', String(open));
-  els.sidebarToggle.setAttribute('aria-label', open ? 'Chiudi file picker' : 'Apri file picker');
+  els.sidebarToggle.setAttribute('aria-label', open ? 'Close file picker' : 'Open file picker');
   els.sidebarToggle.classList.toggle('is-open', open);
 
   if (mobile) {
@@ -406,19 +406,19 @@ function handleEditorGestureTap(event) {
 
 const PANEL_COPY = {
   empty: {
-    title: 'Pannello di verifica',
-    detail: 'Preview automatica e diff locale',
-    label: 'Pannello di verifica',
+    title: 'Review panel',
+    detail: 'Automatic preview and local diff',
+    label: 'Review panel',
   },
   preview: {
-    title: 'Anteprima',
+    title: 'Preview',
     detail: '',
-    label: 'Anteprima Markdown del file',
+    label: 'Markdown preview',
   },
   diff: {
-    title: 'Diff locale',
-    detail: 'Modifiche rispetto al file salvato',
-    label: 'Diff del file',
+    title: 'Local diff',
+    detail: 'Changes since the last save',
+    label: 'File diff',
   },
 };
 
@@ -460,8 +460,8 @@ async function api(path, options = {}) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.ok === false) {
-    const details = payload.details?.length ? `\n\nDettagli: ${payload.details.join(', ')}` : '';
-    const error = new Error(`${payload.error || response.statusText || 'Errore API'}${details}`);
+    const details = payload.details?.length ? `\n\nDetails: ${payload.details.join(', ')}` : '';
+    const error = new Error(`${payload.error || response.statusText || 'API error'}${details}`);
     error.status = response.status;
     throw error;
   }
@@ -533,12 +533,12 @@ function sortedFolders(node) {
   const rank = new Map(order.map((id, index) => [id, index]));
   return [...node.children.entries()].sort(([a], [b]) => {
     const difference = (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity);
-    return difference || a.localeCompare(b, 'it');
+    return difference || a.localeCompare(b, 'en');
   });
 }
 
 function sortedFiles(node) {
-  return node.files.sort((a, b) => a.path.localeCompare(b.path, 'it'));
+  return node.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
 }
 
 function folderId(folderPath) {
@@ -613,7 +613,7 @@ function highlightText(value) {
 
 function renderChip(key, label, isActive, count) {
   const countHtml = typeof count === 'number'
-    ? `<strong class="chip-count" aria-label="${count} file">${count}</strong>`
+    ? `<strong class="chip-count" aria-label="${count} ${count === 1 ? 'file' : 'files'}">${count}</strong>`
     : '';
   return `
     <button type="button" class="category-chip ${isActive ? 'active' : ''}" data-category="${escapeHtml(key)}" aria-pressed="${isActive}">
@@ -634,7 +634,7 @@ function renderCategoryTabs(searchedFiles = filteredBySearch()) {
   let html = '';
   for (const group of config.groups) {
     if (group.type === 'all') {
-      html += `<div class="chips-tutto">${renderChip('all', group.label, state.activeCategory === 'all', counts.all || 0)}</div>`;
+      html += `<div class="chips-all">${renderChip('all', group.label, state.activeCategory === 'all', counts.all || 0)}</div>`;
       continue;
     }
     const groupCount = (group.chips || []).reduce((sum, c) => sum + (counts[c.key] || 0), 0);
@@ -657,7 +657,7 @@ function renderFileCount(visible, searched) {
   const showCategory = state.activeCategory !== 'all';
 
   if (query) {
-    els.fileCount.innerHTML = `<span>${searched.length} match per “${escapeHtml(query)}”</span>`;
+    els.fileCount.innerHTML = `<span>${searched.length} ${searched.length === 1 ? 'match' : 'matches'} for “${escapeHtml(query)}”</span>`;
   } else if (showCategory) {
     els.fileCount.innerHTML = `<span class="category-pill">${escapeHtml(state.activeCategory)}</span>`;
   } else {
@@ -676,51 +676,51 @@ function renderSearchState(visible, searched) {
   }
 
   const scope = state.activeCategory === 'all'
-    ? `${searched.length} match`
-    : `${visible.length} visibili qui · ${searched.length} match totali`;
-  els.searchStatus.textContent = `Ricerca nel path “${query}”: ${scope}.`;
+    ? `${searched.length} ${searched.length === 1 ? 'match' : 'matches'}`
+    : `${visible.length} shown here · ${searched.length} total`;
+  els.searchStatus.textContent = `Search for “${query}”: ${scope}.`;
 }
 
 function renderLoadingState() {
   els.categoryTabs.innerHTML = '';
-  els.fileCount.textContent = 'Caricamento…';
-  els.fileList.innerHTML = '<div class="loading-list" role="status">Caricamento…</div>';
+  els.fileCount.textContent = 'Loading…';
+  els.fileList.innerHTML = '<div class="loading-list" role="status">Loading…</div>';
   renderSearchState([], []);
 }
 
 function renderLoadErrorState() {
   els.categoryTabs.innerHTML = '';
-  els.fileCount.textContent = 'File non caricati';
+  els.fileCount.textContent = 'Files not loaded';
   els.fileList.innerHTML = `
     <div class="empty-list" role="alert">
-      <strong>Lista non disponibile</strong>
-      <span>Controlla il messaggio sopra e riprova.</span>
+      <strong>File list unavailable</strong>
+      <span>Check the error message and try again.</span>
     </div>
   `;
 }
 
 function emptyListHtml(query) {
-  const categoryLabel = state.activeCategory === 'all' ? 'tutte le categorie' : state.activeCategory;
+  const categoryLabel = state.activeCategory === 'all' ? 'all categories' : state.activeCategory;
   const escapedQuery = escapeHtml(query);
   const escapedCategory = escapeHtml(categoryLabel);
 
   if (query) {
     const details = state.activeCategory === 'all'
-      ? `Nessun file corrisponde a “${escapedQuery}”.`
-      : `Nessun file corrisponde a “${escapedQuery}” in ${escapedCategory}.`;
+      ? `No files match “${escapedQuery}”.`
+      : `No files match “${escapedQuery}” in ${escapedCategory}.`;
     return `
       <div class="empty-list" role="status">
-        <strong>Nessun risultato</strong>
+        <strong>No results</strong>
         <span>${details}</span>
-        <button type="button" class="empty-clear" data-clear-search>Pulisci ricerca</button>
+        <button type="button" class="empty-clear" data-clear-search>Clear search</button>
       </div>
     `;
   }
 
   return `
     <div class="empty-list" role="status">
-      <strong>Nessun file qui</strong>
-      <span>Non ci sono file visibili in ${escapedCategory}.</span>
+      <strong>No files here</strong>
+      <span>No files are visible in ${escapedCategory}.</span>
     </div>
   `;
 }
@@ -803,7 +803,7 @@ function renderTreeNode(node, folderPath, depth, query, entries = skillEntries()
     const fileName = baseName(file.path);
     const indent = depth * 16;
     html += `
-      <button type="button" class="file-row ${isActive ? 'active' : ''}" data-path="${escapeHtml(file.path)}" title="${escapeHtml(file.path)}" aria-label="Apri ${escapeHtml(file.path)}" aria-current="${isActive ? 'true' : 'false'}" style="padding-left:${indent + 20}px">
+      <button type="button" class="file-row ${isActive ? 'active' : ''}" data-path="${escapeHtml(file.path)}" title="${escapeHtml(file.path)}" aria-label="Open ${escapeHtml(file.path)}" aria-current="${isActive ? 'true' : 'false'}" style="padding-left:${indent + 20}px">
         <span class="codicon codicon-symbol-file" aria-hidden="true"></span>
         <span class="file-name">${highlightText(fileName)}</span>
       </button>
@@ -876,7 +876,7 @@ function syncEditorEmptyState() {
   els.editorHost.classList.toggle('editor-disabled', !hasFile);
   els.editorHost.dataset.placeholder = hasFile
     ? ''
-    : 'Seleziona un file Markdown dal file picker per iniziare.';
+    : 'Choose a Markdown file to get started.';
   els.editorHost.setAttribute('aria-disabled', String(!hasFile));
 }
 
@@ -988,7 +988,7 @@ function defineMonacoTheme(monaco) {
 function initMonaco() {
   return new Promise((resolve, reject) => {
     if (!window.require) {
-      reject(new Error('Loader Monaco non disponibile.'));
+      reject(new Error('Monaco loader unavailable.'));
       return;
     }
 
@@ -1003,7 +1003,7 @@ function initMonaco() {
     window.require(['vs/editor/editor.main'], (editorMain) => {
       const monaco = window.monaco || editorMain?.m || editorMain;
       if (!monaco?.editor) {
-        reject(new Error('Monaco non inizializzato correttamente.'));
+        reject(new Error('Monaco failed to initialize.'));
         return;
       }
 
@@ -1030,12 +1030,26 @@ function initMonaco() {
           alwaysConsumeMouseWheel: false,
         },
         renderValidationDecorations: 'editable',
-        quickSuggestions: true,
         contextmenu: true,
-        folding: true,
+        occurrencesHighlight: 'off',
+        selectionHighlight: false,
+        quickSuggestions: false,
+        suggestOnTriggerCharacters: false,
+        wordBasedSuggestions: 'off',
+        inlineSuggest: { enabled: false },
+        snippetSuggestions: 'none',
+        parameterHints: { enabled: false },
+        autoClosingBrackets: 'never',
+        autoClosingQuotes: 'never',
+        autoClosingComments: 'never',
+        autoSurround: 'never',
+        autoIndent: 'keep',
+        autoIndentOnPaste: false,
+        folding: false,
         stickyScroll: { enabled: false },
-        bracketPairColorization: { enabled: true },
-        guides: { bracketPairs: true },
+        matchBrackets: 'never',
+        bracketPairColorization: { enabled: false },
+        guides: { bracketPairs: false, indentation: false },
       });
 
       state.editor.onDidChangeModelContent(handleEditorContentChange);
@@ -1078,7 +1092,7 @@ async function openFile(path, options = {}) {
   }
   if (requestId !== state.navigationRequestId) return false;
   if (state.current?.path !== previousPath || getEditorValue() !== previousContent || state.saving) {
-    setNotice('Hai modificato il file durante il caricamento: resto qui per conservare le modifiche. Riprova ad aprire il file.', 'error');
+    setNotice('You made edits while the next file was loading. Your edits are still open. Try opening the file again.', 'error');
     return false;
   }
   clearAutosaveTimer();
@@ -1095,8 +1109,8 @@ async function openFile(path, options = {}) {
   setEditorEnabled(true);
   expandFoldersForPath(payload.file.path);
   els.currentPath.textContent = payload.file.path;
-  els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modificato ${new Date(payload.file.mtime).toLocaleString('it-IT')}`;
-  setPanel('preview', emptyStateHtml('Caricamento preview…', 'Aggiornamento automatico ogni 5 secondi.'));
+  els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modified ${new Date(payload.file.mtime).toLocaleString('en-US')}`;
+  setPanel('preview', emptyStateHtml('Loading preview…', 'Updates automatically every 5 seconds.'));
 
   syncDeepLink(payload.file.path, { replace: replaceUrl || skipUrl });
 
@@ -1115,7 +1129,7 @@ async function openFile(path, options = {}) {
 async function openFileGuarded(path, options = {}) {
   const requestId = ++state.navigationRequestId;
   state.contentRevision++;
-  const actionLabel = path === state.current?.path ? 'riaprire questo file' : 'aprire un altro file';
+  const actionLabel = path === state.current?.path ? 'reopening this file' : 'opening another file';
   const canLeave = await saveBeforeNavigation(actionLabel);
   if (!canLeave || requestId !== state.navigationRequestId) return false;
   return openFile(path, { ...options, requestId });
@@ -1168,7 +1182,7 @@ async function checkCurrentFileForChanges() {
       clearAutosaveTimer();
       if (state.lastExternalChangeHash !== payload.hash) {
         state.lastExternalChangeHash = payload.hash;
-        setNotice('Il file è cambiato su disco mentre ci sono modifiche non salvate. Salvataggio automatico sospeso: copia le tue modifiche o riapri il file quando sei pronto.', 'error');
+        setNotice('The file changed on disk while you had unsaved edits. Autosave paused. Copy any edits you want to keep before reopening the file.', 'error');
       }
       return;
     }
@@ -1180,16 +1194,16 @@ async function checkCurrentFileForChanges() {
     state.lastExternalChangeHash = '';
     setEditorValue(payload.content);
     els.currentPath.textContent = payload.file.path;
-    els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modificato ${new Date(payload.file.mtime).toLocaleString('it-IT')}`;
+    els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modified ${new Date(payload.file.mtime).toLocaleString('en-US')}`;
     updateDirtyState();
     renderFileList({ scrollActive: false });
     await showPreview({ force: true });
-    setNotice('File aggiornato automaticamente da disco.', 'ok');
+    setNotice('File reloaded from disk.', 'ok');
   } catch (error) {
     if (!state.current || state.current.path !== currentPath || state.saving || state.contentRevision !== revision || state.baseHash !== baseHash) return;
     if (state.lastAutoRefreshError !== error.message) {
       state.lastAutoRefreshError = error.message;
-      setNotice(`Controllo aggiornamenti non riuscito: ${error.message}`, 'error');
+      setNotice(`Could not check for changes: ${error.message}`, 'error');
     }
   } finally {
     state.diskRefreshInFlight = false;
@@ -1209,7 +1223,7 @@ function startAutoPreviewChecks() {
     autoPreviewTick().catch((error) => {
       if (state.lastAutoRefreshError !== error.message) {
         state.lastAutoRefreshError = error.message;
-        setNotice(`Preview automatica non riuscita: ${error.message}`, 'error');
+        setNotice(`Automatic preview failed: ${error.message}`, 'error');
       }
     });
   }, AUTO_PREVIEW_INTERVAL_MS);
@@ -1231,7 +1245,7 @@ async function showDiff() {
     'diff',
     diffHtml
       ? `<div class="diff-view">${diffHtml}</div>`
-      : emptyStateHtml('Nessuna differenza', 'Il contenuto dell’editor è allineato al file salvato.')
+      : emptyStateHtml('No differences', 'The editor matches the saved file.')
   );
 }
 
@@ -1239,11 +1253,11 @@ async function copyDeepLink() {
   if (!state.current) return;
   const url = buildDeepLinkUrl(state.current.path).toString();
   try {
-    if (!navigator.clipboard?.writeText) throw new Error('Clipboard non disponibile');
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(url);
-    setNotice('Link diretto copiato negli appunti.', 'ok');
+    setNotice('Link copied to clipboard.', 'ok');
   } catch {
-    setNotice(`Link diretto:\n${url}`);
+    setNotice(`Direct link:\n${url}`);
   }
 }
 
@@ -1269,7 +1283,7 @@ async function performSaveCurrent({ automatic = true } = {}) {
   state.autosaveError = '';
   updateSaveStatus();
 
-  if (!automatic) setNotice('Salvataggio in corso…');
+  if (!automatic) setNotice('Saving…');
 
   const savedPath = state.current.path;
   const nextContent = getEditorValue();
@@ -1295,10 +1309,10 @@ async function performSaveCurrent({ automatic = true } = {}) {
       if (state.current?.path === savedPath) {
         const tokens = payload.tokens ?? state.current.tokens;
         els.currentPath.textContent = state.current.path;
-        els.meta.textContent = `${formatTokenCount(tokens)} · modificato ${new Date(state.current.mtime).toLocaleString('it-IT')}`;
+        els.meta.textContent = `${formatTokenCount(tokens)} · modified ${new Date(state.current.mtime).toLocaleString('en-US')}`;
       }
     } catch (metadataError) {
-      console.warn('Aggiornamento metadata post-salvataggio non riuscito:', metadataError);
+      console.warn('Could not refresh metadata after saving:', metadataError);
     }
 
     showPreview({ force: true }).catch((previewError) => {
@@ -1306,14 +1320,14 @@ async function performSaveCurrent({ automatic = true } = {}) {
     });
 
     if (!automatic || hadAutosaveError) {
-      setNotice(automatic ? 'Salvataggio automatico ripristinato.' : payload.message, 'ok');
+      setNotice(automatic ? 'Autosave resumed.' : payload.message, 'ok');
     }
     return true;
   } catch (error) {
     state.autosaveError = error.message;
     if (Number(error.status) === 409) state.saveConflict = true;
     if (shouldRetrySave(error)) retryDelay = AUTOSAVE_RETRY_MS;
-    setNotice(`${automatic ? 'Autosave' : 'Salvataggio'} non riuscito: ${error.message}`, 'error');
+    setNotice(`${automatic ? 'Autosave' : 'Save'} failed: ${error.message}`, 'error');
     return false;
   } finally {
     state.saving = false;
@@ -1365,7 +1379,7 @@ function handleGlobalKeydown(event) {
   event.stopImmediatePropagation?.();
 
   if (!state.current) {
-    setNotice('Apri un file Markdown prima di salvare.', 'error');
+    setNotice('Open a Markdown file before saving.', 'error');
     return;
   }
 
@@ -1398,6 +1412,7 @@ els.fileList.addEventListener('click', (event) => {
       state.expandedSections.add(key);
     }
     renderFileList({ scrollActive: false });
+    els.fileList.querySelector(`[data-folder-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     return;
   }
 
@@ -1421,6 +1436,7 @@ els.categoryTabs.addEventListener('click', (event) => {
   if (!button) return;
   state.activeCategory = button.dataset.category;
   renderFileList({ scrollActive: false });
+  els.categoryTabs.querySelector('[aria-pressed="true"]')?.focus();
 });
 
 els.filter.addEventListener('input', () => {
@@ -1493,7 +1509,7 @@ async function init() {
 
   const exists = state.files.some((file) => file.path === deepLinkPath);
   if (!exists) {
-    setNotice(`Deeplink non apribile o file non esposto dal CMS:\n${deepLinkPath}`, 'error');
+    setNotice(`Cannot open this link. The file may not be available in the CMS:\n${deepLinkPath}`, 'error');
     return;
   }
 

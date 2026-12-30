@@ -88,9 +88,12 @@ test('saves with matching hash, detects conflicts and keeps API hash optional', 
   const saved = await request('/api/save', { path: virtual, content: '# Updated\n', baseHash: current.hash });
   assert.equal(saved.statusCode, 200);
   assert.equal(saved.json().editedBy, 'editor');
+  assert.equal(saved.json().message, 'Saved to disk.');
   assert.equal(await fs.readFile(path.join(temp, 'workspace/AGENTS.md'), 'utf8'), '# Updated\n');
   assert.equal((await fs.stat(path.join(temp, 'workspace/AGENTS.md'))).mode & 0o777, 0o600);
-  assert.equal((await request('/api/save', { path: virtual, content: '# Stale\n', baseHash: current.hash })).statusCode, 409);
+  const stale = await request('/api/save', { path: virtual, content: '# Stale\n', baseHash: current.hash });
+  assert.equal(stale.statusCode, 409);
+  assert.equal(stale.json().error, 'The file changed on disk. Reload it before saving.');
   assert.equal((await request('/api/save', { path: virtual, content: '# Direct API\n' })).statusCode, 200);
   assert.equal((await request('/api/save', { path: virtual, content: '# Direct API\n' })).json().noChange, true);
 });
@@ -144,16 +147,21 @@ test('validates body, file size and existing-only writes', async () => {
   assert.equal((await request('/api/save', { path: 'topics/topic.md', content: null })).statusCode, 400);
   assert.equal((await request('/api/preview', { content: 'x'.repeat(524289) })).statusCode, 413);
   assert.equal((await request('/api/save', { path: 'topics/new.md', content: '# New' })).statusCode, 404);
-  assert.equal((await request('/api/save', { path: 'topics/topic.md', content: 'token: ' + 'x'.repeat(40) })).statusCode, 422);
+  const blocked = await request('/api/save', { path: 'topics/topic.md', content: 'token: ' + 'x'.repeat(40) });
+  assert.equal(blocked.statusCode, 422);
+  assert.equal(blocked.json().error, 'Save blocked: possible secret detected.');
 });
 
-test('assets are self-hosted and private; customer decks are not present', async () => {
+test('assets are self-hosted and private; unrelated HTML files are not served', async () => {
   assert.equal((await request('/monaco/vs/loader.js')).statusCode, 200);
   const index = await request('/');
   assert.equal(index.statusCode, 200);
   assert.match(index.body, /monaco/);
+  assert.match(index.body, /<html lang="en">/);
+  assert.match(index.body, /aria-label="Open file picker"/);
+  assert.match(index.body, /aria-label="Clear search"/);
   assert.match(index.headers['content-security-policy'], /frame-ancestors 'none'/);
-  assert.equal((await request('/decks/customer.html')).statusCode, 404);
+  assert.equal((await request('/unlisted/example.html')).statusCode, 404);
 });
 
 test('external authentication is explicit and ignores untrusted identity headers', async () => {

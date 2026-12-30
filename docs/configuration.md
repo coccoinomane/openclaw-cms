@@ -88,7 +88,7 @@ The CMS edits Markdown only. It does not edit `openclaw.json`, topic-map JSON, Y
 
 ### Agent groups and extra skills
 
-Workspace roots appear under **Agenti personali** when a regular, non-symlink `SOUL.md` is present, and under **Sotto-agenti** otherwise. Classification is refreshed when the file list is read. It changes only the CMS presentation, not OpenClaw agent permissions or behavior. A workspace root can override the convention with `agentType: "personal"` or `agentType: "sub-agent"`; `"auto"` is the default.
+Workspace roots appear under **Personal agents** when a regular, non-symlink `SOUL.md` is present, and under **Sub-agents** otherwise. Classification is refreshed when the file list is read. It changes only the CMS presentation, not OpenClaw agent permissions or behavior. A workspace root can override the convention with `agentType: "personal"` or `agentType: "sub-agent"`; `"auto"` is the default.
 
 Configured `skills.load.extraDirs` share one **Extra skills** filter. The filter is absent when no extra directories are discovered. Each configured directory is a separate top-level folder, labeled with its actual path (using `~/` for paths under the home directory), in configuration order. Empty configured roots remain visible in this filter. Nested folders are sorted alphabetically. Virtual file IDs such as `extra-skills-1/example/SKILL.md` remain unchanged, preserving existing links.
 

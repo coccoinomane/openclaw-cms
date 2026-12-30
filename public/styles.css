@@ -3,8 +3,8 @@
   --bg: #f4f5f7;
   --surface: #ffffff;
   --ink: #111827;
-  --ink-2: #6b7280;
-  --ink-3: #9ca3af;
+  --ink-2: #475569;
+  --ink-3: #59677b;
   --border: #e5e7eb;
   --border-strong: #d1d5db;
   --accent: #2563eb;
@@ -12,9 +12,9 @@
   --accent-soft: #eff6ff;
   --accent-ink: #1e40af;
   --focus: #3b82f6;
-  --danger: #dc2626;
+  --danger: #b91c1c;
   --danger-bg: #fef2f2;
-  --ok: #059669;
+  --ok: #047857;
   --ok-bg: #ecfdf5;
   --sb: #0f172a;
   --sb-hover: rgba(255, 255, 255, 0.06);
@@ -22,7 +22,8 @@
   --sb-border: rgba(255, 255, 255, 0.08);
   --sb-text: #e2e8f0;
   --sb-muted: #94a3b8;
-  --sb-dim: #64748b;
+  --sb-dim: #a3b2c7;
+  --sb-focus: #93c5fd;
   --r: 8px;
   --r-lg: 12px;
   --drawer-width: min(90vw, 22rem);
@@ -82,7 +83,8 @@ button:not(:disabled):hover {
 }
 
 button:disabled {
-  opacity: 0.4;
+  color: var(--ink-3);
+  background: var(--bg);
   cursor: not-allowed;
 }
 
@@ -133,6 +135,11 @@ button.primary:not(:disabled):hover {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.sidebar :focus-visible:not(.filter) {
+  outline: 2px solid var(--sb-focus);
+  outline-offset: -2px;
 }
 
 .sidebar-inner {
@@ -234,7 +241,8 @@ button.primary:not(:disabled):hover {
 }
 
 .search-input-shell:focus-within {
-  border-color: var(--accent);
+  border-color: var(--sb-focus);
+  outline: 1px solid var(--sb-focus);
   background: rgba(255, 255, 255, 0.1);
 }
 
@@ -254,7 +262,8 @@ button.primary:not(:disabled):hover {
   min-width: 0;
 }
 
-.filter::placeholder { color: var(--sb-dim); }
+.filter::placeholder { color: var(--sb-dim); opacity: 1; }
+.filter::-webkit-search-cancel-button { appearance: none; }
 
 .search-status {
   color: var(--sb-muted);
@@ -265,8 +274,8 @@ button.primary:not(:disabled):hover {
 .clear-filter {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: var(--r);
@@ -284,6 +293,9 @@ button.primary:not(:disabled):hover {
 .clear-filter[hidden] { display: none; }
 
 .category-tabs {
+  max-height: 40%;
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -291,11 +303,11 @@ button.primary:not(:disabled):hover {
   flex-shrink: 0;
 }
 
-.chips-tutto {
+.chips-all {
   padding: 0 2px 2px;
 }
 
-.chips-tutto .category-chip {
+.chips-all .category-chip {
   width: 100%;
 }
 
@@ -320,6 +332,7 @@ button.primary:not(:disabled):hover {
   user-select: none;
 }
 
+.chips-group summary:hover { background: var(--sb-hover); }
 .chips-group summary::-webkit-details-marker { display: none; }
 
 .chips-group summary .chips-chevron {
@@ -335,7 +348,7 @@ button.primary:not(:disabled):hover {
 
 .chips-group summary .chips-group-count {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--sb-dim);
   letter-spacing: 0;
@@ -387,7 +400,11 @@ button.primary:not(:disabled):hover {
   font-size: 11px;
 }
 
-.category-chip.active {
+.category-chip.active .chip-label,
+.file-row.active .file-name { font-weight: 600; }
+
+.category-chip.active,
+.category-chip.active:not(:disabled):hover {
   background: var(--sb-active);
   color: #93c5fd;
 }
@@ -426,8 +443,13 @@ button.primary:not(:disabled):hover {
 }
 
 .file-count {
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--sb-dim);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .category-pill {
@@ -461,6 +483,7 @@ button.primary:not(:disabled):hover {
 }
 
 .empty-list {
+  overflow-wrap: anywhere;
   padding: 20px 12px;
   color: var(--sb-muted);
   font-size: 13px;
@@ -561,6 +584,7 @@ button.primary:not(:disabled):hover {
 
 .tree-children {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
@@ -582,8 +606,10 @@ button.primary:not(:disabled):hover {
   background: var(--sb-hover);
 }
 
-.file-row.active {
+.file-row.active,
+.file-row.active:not(:disabled):hover {
   background: var(--sb-active);
+  color: #bfdbfe;
 }
 
 .file-name {
@@ -682,6 +708,10 @@ h1 {
   margin-top: 1px;
 }
 
+.meta, .chip-count, .chips-group-count, .file-count, .save-status {
+  font-variant-numeric: tabular-nums;
+}
+
 .meta {
   margin-top: 2px;
   color: var(--ink-3);
@@ -733,6 +763,9 @@ h1 {
 }
 
 .notice {
+  overflow-wrap: anywhere;
+  max-height: 30vh;
+  overflow: auto;
   margin: 8px 16px 0;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
@@ -907,6 +940,7 @@ h1 {
 }
 
 .preview {
+  overflow-wrap: anywhere;
   line-height: 1.7;
   color: var(--ink);
   max-width: 72ch;
@@ -927,7 +961,7 @@ h1 {
 .preview h2 { font-size: 1.25rem; margin-top: 1.25rem; }
 .preview h3 { font-size: 1.1rem; margin-top: 1rem; }
 .preview p { color: var(--ink); margin: 0.6rem 0; }
-.preview a { color: var(--accent); font-weight: 500; }
+.preview a { text-underline-offset: 0.15em; color: var(--accent-hover); font-weight: 500; }
 .preview ul, .preview ol { padding-left: 1.25rem; }
 
 .preview code {
@@ -947,7 +981,17 @@ h1 {
   font-size: 13px;
 }
 
+.preview pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.preview img { max-width: 100%; height: auto; }
+
 .diff-view {
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: var(--r);
   overflow: hidden;
@@ -1024,7 +1068,7 @@ h1 {
 
   .app-shell {
     height: 100vh;
-    min-height: 100vh;
+    height: 100dvh;
     overflow: hidden;
   }
 
@@ -1081,6 +1125,7 @@ h1 {
 
   .main {
     height: 100vh;
+    height: 100dvh;
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -1152,12 +1197,28 @@ h1 {
     order: 3;
     width: 100%;
   }
-  .save-status { flex: 1; min-width: 0; }
-  .actions button { flex: 1; }
-
   .file-name { white-space: normal; overflow-wrap: anywhere; }
 
-  .explorer-card-header { flex-direction: column; }
+  .save-status { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .actions button { flex: 0 0 auto; }
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+  .filter { font-size: 16px; }
+  .sidebar-close, .clear-filter, .mobile-menu-toggle { width: 40px; height: 40px; }
+  .tree-folder-toggle, .file-row, .category-chip, .chips-group summary,
+  .actions button, .empty-clear { min-height: 40px; }
+}
+
+@media (max-width: 820px) and (max-height: 480px) {
+  .sidebar-inner { position: relative; overflow-y: auto; }
+  .drawer-topbar { position: absolute; top: 8px; right: 8px; padding: 0; }
+  .drawer-eyebrow, .search-kbd { display: none; }
+  .search-card { margin-right: 48px; padding: 0; }
+  .search-heading { position: absolute; clip-path: inset(50%); }
+  .category-tabs { flex: none; max-height: none; }
+  .explorer-card, .file-list { flex: none; overflow: visible; }
+  .file-list { padding-bottom: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
