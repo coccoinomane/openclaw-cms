@@ -1341,6 +1341,7 @@ els.fileList.addEventListener('click', (event) => {
       state.expandedSections.add(key);
     }
     renderFileList({ scrollActive: false });
+    els.fileList.querySelector(`[data-folder-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     return;
   }
 
@@ -1364,6 +1365,7 @@ els.categoryTabs.addEventListener('click', (event) => {
   if (!button) return;
   state.activeCategory = button.dataset.category;
   renderFileList({ scrollActive: false });
+  els.categoryTabs.querySelector('[aria-pressed="true"]')?.focus();
 });
 
 els.filter.addEventListener('input', () => {
