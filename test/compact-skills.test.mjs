@@ -13,15 +13,21 @@ const functions = ['escapeHtml', 'baseName', 'folderName', 'skillEntries', 'buil
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }).join('\n');
 
-function render(paths, { query = '', current } = {}) {
+function render(paths, { query = '', current, category = 'all', collapsed = [] } = {}) {
   const state = {
     files: paths.map(path => ({ path })), current: current && { path: current },
-    expandedSections: new Set(), expandedSkills: new Set(), activeCategory: 'all',
+    expandedSections: new Set(), expandedSkills: new Set(), activeCategory: category,
+    collapsedInFilter: new Set(),
     sidebarConfig: { rootKinds: { work: 'workspace', extra: 'skill', docs: 'context' } },
   };
   const ui = vm.createContext({ state, currentQuery: () => query });
   vm.runInContext(functions, ui);
   ui.expandFoldersForPath(current);
+  for (const key of collapsed) {
+    state.expandedSections.delete(key);
+    state.expandedSkills.delete(key);
+    state.collapsedInFilter.add(key);
+  }
   const tree = ui.buildTree(state.files.filter(file => matchesSearch(file, query)));
   return ui.renderTreeNode(tree, '', 0, query);
 }
@@ -52,4 +58,27 @@ test('support-only search reveals the matching branch without exposing unrelated
   assert.match(html, /needle.md/);
   assert.doesNotMatch(html, /other.md/);
   assert.doesNotMatch(render([support]), /codicon-sparkle/);
+});
+
+test('folders can collapse around an open document in the tree and in categories', () => {
+  for (const category of ['all', 'work']) {
+    const html = render([skill, support], {
+      current: support, category, collapsed: ['work/skills', 'work/skills/report/docs'],
+    });
+    assert.match(html, /data-folder-key="work\/skills" aria-expanded="false"/);
+    assert.match(html, /data-folder-key="work\/skills\/report\/docs" aria-expanded="false"/);
+    assert.match(html, /data-folder-key="work" aria-expanded="true"/);
+  }
+});
+
+test('search results respect closed folders and skill support on redraw', () => {
+  const html = render([skill, support], { query: 'needle', collapsed: ['work', 'work/skills/report'] });
+  assert.match(html, /data-folder-key="work" aria-expanded="false"/);
+  assert.match(html, /data-skill-key="work\/skills\/report" aria-expanded="false"/);
+});
+
+test('sibling folders with punctuation have distinct controls', () => {
+  const html = render(['work/a-b/a.md', 'work/a.b/b.md']);
+  const ids = [...html.matchAll(/aria-controls="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, 3);
 });

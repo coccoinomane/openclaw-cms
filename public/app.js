@@ -28,6 +28,7 @@ const state = {
   activeCategory: 'all',
   sidebarConfig: null,
   expandedSections: new Set(),
+  collapsedInFilter: new Set(),
   expandedSkills: new Set(),
   expandedChipGroups: new Set(['Personal agents', 'Sub-agents']),
   sidebarOpen: false,
@@ -542,13 +543,11 @@ function sortedFiles(node) {
 }
 
 function folderId(folderPath) {
-  return `folder-${folderPath.replace(/[^a-z0-9_-]+/gi, '-')}`;
+  return `folder-${encodeURIComponent(folderPath)}`;
 }
 
 function isFolderExpanded(folderPath, query) {
-  if (query) return true;
-  if (state.activeCategory !== 'all') return true;
-  if (state.current && state.current.path.startsWith(folderPath + '/')) return true;
+  if (query || state.activeCategory !== 'all') return !state.collapsedInFilter.has(folderPath);
   return state.expandedSections.has(folderPath);
 }
 
@@ -560,6 +559,7 @@ function expandFoldersForPath(filePath) {
   for (let i = 0; i < parts.length - 1; i++) {
     acc = acc ? acc + '/' + parts[i] : parts[i];
     state.expandedSections.add(acc);
+    state.collapsedInFilter.delete(acc);
     const entry = entries.get(acc);
     if (entry && entry.path !== filePath) state.expandedSkills.add(acc);
   }
@@ -750,7 +750,7 @@ function renderSkill(child, path, name, depth, query, entries) {
   const hasSupport = support.files.length || support.children.size;
   const active = state.current?.path === entry.path;
   const supportMatch = query && !child.files.some(file => file.path === entry.path);
-  const expanded = Boolean(supportMatch || state.expandedSkills.has(path));
+  const expanded = supportMatch ? !state.collapsedInFilter.has(path) : state.expandedSkills.has(path);
   const id = 'support-' + encodeURIComponent(path);
   const label = escapeHtml('Supporting files for ' + name);
   return `
@@ -791,7 +791,7 @@ function renderTreeNode(node, folderPath, depth, query, entries = skillEntries()
           <span class="codicon codicon-symbol-folder" aria-hidden="true"></span>
           <span class="tree-folder-name">${highlightText(displayName)}</span>
         </button>
-        <div id="${escapeHtml(targetId)}" class="tree-children ${expanded ? '' : 'hidden'}" role="group" aria-label="${escapeHtml(displayName)}">
+        <div id="${escapeHtml(targetId)}" class="tree-children" role="group" aria-label="${escapeHtml(displayName)}" ${expanded ? '' : 'hidden'}>
           ${renderTreeNode(child, childPath, depth + 1, query, entries)}
         </div>
       </div>
@@ -1347,6 +1347,7 @@ async function performSaveCurrent({ automatic = true } = {}) {
 function clearSearch({ focus = true } = {}) {
   if (!els.filter.value) return;
   els.filter.value = '';
+  state.collapsedInFilter.clear();
   state.activeCategory = 'all';
   renderFileList({ scrollActive: false });
   if (focus) els.filter.focus({ preventScroll: true });
@@ -1392,27 +1393,22 @@ els.fileList.addEventListener('click', (event) => {
     return;
   }
 
-  const toggle = event.target.closest('[data-skill-key]');
+  const toggle = event.target.closest('[data-skill-key], [data-folder-key]');
   if (toggle) {
-    const key = toggle.dataset.skillKey;
+    const key = toggle.dataset.skillKey || toggle.dataset.folderKey;
     const expanded = toggle.getAttribute('aria-expanded') !== 'true';
-    if (expanded) state.expandedSkills.add(key);
-    else state.expandedSkills.delete(key);
+    const filtered = currentQuery() || state.activeCategory !== 'all';
+    if (filtered) {
+      if (expanded) state.collapsedInFilter.delete(key);
+      else state.collapsedInFilter.add(key);
+    }
+    if (toggle.dataset.skillKey || !filtered) {
+      const open = toggle.dataset.skillKey ? state.expandedSkills : state.expandedSections;
+      if (expanded) open.add(key);
+      else open.delete(key);
+    }
     toggle.setAttribute('aria-expanded', String(expanded));
     document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
-    return;
-  }
-
-  const folderButton = event.target.closest('[data-folder-key]');
-  if (folderButton) {
-    const key = folderButton.dataset.folderKey;
-    if (state.expandedSections.has(key)) {
-      state.expandedSections.delete(key);
-    } else {
-      state.expandedSections.add(key);
-    }
-    renderFileList({ scrollActive: false });
-    els.fileList.querySelector(`[data-folder-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     return;
   }
 
@@ -1434,12 +1430,14 @@ els.categoryTabs.addEventListener('toggle', (event) => {
 els.categoryTabs.addEventListener('click', (event) => {
   const button = event.target.closest('[data-category]');
   if (!button) return;
+  state.collapsedInFilter.clear();
   state.activeCategory = button.dataset.category;
   renderFileList({ scrollActive: false });
   els.categoryTabs.querySelector('[aria-pressed="true"]')?.focus();
 });
 
 els.filter.addEventListener('input', () => {
+  state.collapsedInFilter.clear();
   state.activeCategory = 'all';
   renderFileList({ scrollActive: false });
 });

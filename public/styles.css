@@ -123,18 +123,29 @@ button.primary:not(:disabled):hover {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 330px 1fr;
   height: 100vh;
   overflow: hidden;
 }
 
 .sidebar {
+  --sb-caption: 11px;
+  --sb-label: 12px;
+  --sb-body: 13px;
   background: var(--sb);
   color: var(--sb-text);
   border-right: 1px solid rgba(0, 0, 0, 0.3);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+@media (min-width: 1121px) {
+  .sidebar {
+    --sb-caption: 12px;
+    --sb-label: 13px;
+    --sb-body: 14.3px;
+  }
 }
 
 .sidebar :focus-visible:not(.filter) {
@@ -211,7 +222,7 @@ button.primary:not(:disabled):hover {
 
 .search-heading label {
   color: var(--sb-muted);
-  font-size: 11px;
+  font-size: var(--sb-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -225,7 +236,7 @@ button.primary:not(:disabled):hover {
   border: 1px solid var(--sb-border);
   border-radius: 4px;
   color: var(--sb-dim);
-  font-size: 11px;
+  font-size: var(--sb-caption);
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -258,7 +269,7 @@ button.primary:not(:disabled):hover {
   color: var(--sb-text);
   padding: 7px 0;
   outline: none;
-  font-size: 13px;
+  font-size: var(--sb-body);
   min-width: 0;
 }
 
@@ -267,7 +278,7 @@ button.primary:not(:disabled):hover {
 
 .search-status {
   color: var(--sb-muted);
-  font-size: 12px;
+  font-size: var(--sb-label);
   font-weight: 500;
 }
 
@@ -322,7 +333,7 @@ button.primary:not(:disabled):hover {
   align-items: center;
   gap: 5px;
   padding: 6px 10px 3px;
-  font-size: 11px;
+  font-size: var(--sb-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -348,7 +359,7 @@ button.primary:not(:disabled):hover {
 
 .chips-group summary .chips-group-count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--sb-label);
   font-weight: 500;
   color: var(--sb-dim);
   letter-spacing: 0;
@@ -372,7 +383,7 @@ button.primary:not(:disabled):hover {
   background: transparent;
   color: var(--sb-muted);
   border-radius: var(--r);
-  font-size: 12px;
+  font-size: var(--sb-label);
   font-weight: 500;
   min-width: 0;
 }
@@ -392,12 +403,14 @@ button.primary:not(:disabled):hover {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  min-width: 18px;
-  height: 18px;
-  border-radius: 9px;
+  min-width: 1.65em;
+  min-height: 1.65em;
+  padding-inline: 0.4em;
+  border-radius: 999px;
+  white-space: nowrap;
   background: rgba(255, 255, 255, 0.06);
   color: var(--sb-dim);
-  font-size: 11px;
+  font-size: var(--sb-caption);
 }
 
 .category-chip.active .chip-label,
@@ -436,7 +449,7 @@ button.primary:not(:disabled):hover {
 
 .explorer-card h2 {
   color: var(--sb-muted);
-  font-size: 11px;
+  font-size: var(--sb-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -449,7 +462,7 @@ button.primary:not(:disabled):hover {
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--sb-dim);
-  font-size: 12px;
+  font-size: var(--sb-label);
 }
 
 .category-pill {
@@ -458,7 +471,7 @@ button.primary:not(:disabled):hover {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--sb-muted);
-  font-size: 11px;
+  font-size: var(--sb-caption);
 }
 .mini-badge { display: none; }
 
@@ -476,7 +489,7 @@ button.primary:not(:disabled):hover {
 .explorer-hint {
   padding: 6px 4px;
   color: var(--sb-dim);
-  font-size: 12px;
+  font-size: var(--sb-label);
   border: 0;
   background: transparent;
   margin: 0;
@@ -486,7 +499,7 @@ button.primary:not(:disabled):hover {
   overflow-wrap: anywhere;
   padding: 20px 12px;
   color: var(--sb-muted);
-  font-size: 13px;
+  font-size: var(--sb-body);
   text-align: center;
   border: 0;
   background: transparent;
@@ -497,7 +510,7 @@ button.primary:not(:disabled):hover {
   display: block;
   color: var(--sb-text);
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: var(--sb-body);
 }
 
 .empty-list span { line-height: 1.4; }
@@ -508,7 +521,7 @@ button.primary:not(:disabled):hover {
   border: 1px solid var(--sb-border);
   background: transparent;
   color: var(--sb-text);
-  font-size: 12px;
+  font-size: var(--sb-label);
   font-weight: 500;
 }
 
@@ -519,7 +532,7 @@ button.primary:not(:disabled):hover {
 .loading-list {
   padding: 12px 4px;
   color: var(--sb-muted);
-  font-size: 13px;
+  font-size: var(--sb-body);
   border: 0;
   background: transparent;
   border-radius: 0;
@@ -568,7 +581,7 @@ button.primary:not(:disabled):hover {
 }
 
 .tree-folder-name {
-  font-size: 13px;
+  font-size: var(--sb-body);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -617,7 +630,7 @@ button.primary:not(:disabled):hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--sb-body);
   font-weight: 400;
 }
 
@@ -842,6 +855,11 @@ h1 {
 #editor .monaco-editor-background { border-radius: 0; }
 
 #editor .monaco-scrollable-element { overscroll-behavior: auto; }
+
+/* Monaco's shortcut hint can cover the Find close button at the editor edge. */
+#editor:has(.find-widget .codicon-widget-close:hover) > .context-view:has(.workbench-hover.compact) {
+  visibility: hidden;
+}
 
 @media (pointer: coarse) {
   #editor {
