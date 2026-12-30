@@ -61,6 +61,23 @@ function panelHarness() {
   return h;
 }
 
+test('the first document opens Details without requesting a Markdown preview', async () => {
+  const { context, requests, state } = panelHarness();
+  state.current = null;
+  const opening = context.openFile('root/notes.md');
+  const result = payload('root/notes.md');
+  result.file.size = 4;
+  requests[0].resolve(result);
+  assert.equal(await opening, true);
+  assert.equal(state.panelMode, 'details');
+  assert.equal(context.els.panel.hidden, false);
+  assert.equal(context.els.details.hidden, false);
+  assert.equal(context.els.preview.hidden, true);
+  assert.equal(context.els.detailsToggle.tabIndex, 0);
+  assert.equal(context.els.previewToggle.tabIndex, -1);
+  assert.deepEqual(requests.map(r => r.url.split('?')[0]), ['/api/file', '/api/github']);
+});
+
 test('opening, saving and reloading from disk do not render a closed panel', async () => {
   const { context, requests, state } = panelHarness();
   const opening = context.openFile('root/B.md');

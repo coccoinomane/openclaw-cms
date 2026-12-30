@@ -64,7 +64,8 @@ const els = {
   editorHost: document.querySelector('#editor'),
   editorFallback: document.querySelector('#editorFallback'),
   panel: document.querySelector('#panel'),
-  panelTitle: document.querySelector('#panelTitle'),
+  panelOpen: document.querySelector('#panelOpen'),
+  mobileFileName: document.querySelector('#mobileFileName'),
   panelBody: document.querySelector('#panelBody'),
   panelClose: document.querySelector('#panelClose'),
   panelResize: document.querySelector('#panelResize'),
@@ -428,7 +429,7 @@ function renderDetails() {
     ['Location', folderName(file.path)],
     ['Access', file.readOnly ? 'Read-only' : 'Can edit'],
     ['Size', file.size.toLocaleString('en-US') + (file.size === 1 ? ' byte' : ' bytes')],
-    ['Modified', new Date(file.mtime).toLocaleString('en-US')],
+    ['Modified', new Date(file.mtime).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })],
     ['Estimated tokens', formatTokenCount(file.tokens)],
   ];
   els.fileName.textContent = name;
@@ -458,8 +459,10 @@ function setPanel(mode) {
   state.panelMode = mode;
   state.lastPreviewContent = null;
   els.previewToggle.hidden = !markdown;
-  els.detailsToggle.setAttribute('aria-expanded', String(mode === 'details'));
-  els.previewToggle.setAttribute('aria-expanded', String(mode === 'preview'));
+  for (const [tab, selected] of [[els.detailsToggle, mode === 'details'], [els.previewToggle, mode === 'preview']]) {
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
   els.panel.hidden = els.panelResize.hidden = !mode;
   els.details.hidden = mode !== 'details';
   els.preview.hidden = mode !== 'preview';
@@ -469,7 +472,6 @@ function setPanel(mode) {
   if (!mode) return;
 
   els.panelBody.scrollTop = 0;
-  els.panelTitle.textContent = mode === 'preview' ? 'Preview' : 'Details';
   if (mode === 'details') {
     renderDetails();
     loadGithubLink(state.current.path);
@@ -480,9 +482,8 @@ function setPanel(mode) {
 }
 
 function closePanel() {
-  const toggle = state.panelMode === 'details' ? els.detailsToggle : els.previewToggle;
   setPanel(null);
-  toggle.focus({ preventScroll: true });
+  els.panelOpen.focus({ preventScroll: true });
 }
 
 function resizePanel(percent) {
@@ -921,6 +922,7 @@ function syncDeepLink(path, { replace = false } = {}) {
 
 function syncEditorEmptyState() {
   const hasFile = Boolean(state.current);
+  els.mobileFileName.textContent = hasFile ? baseName(state.current.path) : 'Select a file';
   els.editorHost.classList.toggle('editor-empty', !hasFile);
   els.editorHost.classList.toggle('editor-disabled', !hasFile);
   els.editorHost.dataset.placeholder = hasFile
@@ -932,7 +934,12 @@ function syncEditorEmptyState() {
 function setEditorEnabled(enabled) {
   const isEnabled = Boolean(enabled);
   els.copyLink.disabled = !isEnabled;
-  els.detailsToggle.disabled = !isEnabled;
+  els.panelOpen.disabled = !isEnabled;
+  if (copyFeedbackTimer && els.currentPath.textContent !== state.current?.path) {
+    window.clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = null;
+    els.copyLink.querySelector('span').textContent = 'Copy link';
+  }
 
   if (state.editor) {
     state.editor.updateOptions({
@@ -1150,6 +1157,7 @@ async function openFile(path, options = {}) {
   state.saveConflict = false;
   state.lastSavedAt = null;
   if (!preserveNotice) setNotice('');
+  const panelMode = state.current ? state.panelMode : 'details';
   state.current = payload.file;
   state.original = payload.content;
   state.baseHash = payload.hash;
@@ -1160,7 +1168,7 @@ async function openFile(path, options = {}) {
   expandFoldersForPath(payload.file.path);
   els.currentPath.textContent = payload.file.path;
   els.meta.textContent = `${formatTokenCount(payload.file.tokens)} · modified ${new Date(payload.file.mtime).toLocaleString('en-US')}`;
-  setPanel(state.panelMode);
+  setPanel(panelMode);
 
   syncDeepLink(payload.file.path, { replace: replaceUrl || skipUrl });
 
@@ -1259,13 +1267,18 @@ async function refreshCurrentFile() {
   if (state.panelMode === 'preview') await showPreview();
 }
 
+let copyFeedbackTimer;
 async function copyDeepLink() {
   if (!state.current) return;
   const url = buildDeepLinkUrl(state.current.path).toString();
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(url);
-    setNotice('Link copied to clipboard.', 'ok');
+    if (url !== buildDeepLinkUrl(state.current.path).toString()) return;
+    const label = els.copyLink.querySelector('span');
+    label.textContent = 'Copied';
+    window.clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = window.setTimeout(() => { label.textContent = 'Copy link'; }, 1800);
   } catch {
     setNotice(`Direct link:\n${url}`);
   }
@@ -1458,10 +1471,24 @@ els.sidebarClose.addEventListener('click', () => setSidebarOpen(false));
 els.sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
 els.clearFilter.addEventListener('click', () => clearSearch());
 els.copyLink.addEventListener('click', () => copyDeepLink().catch((error) => setNotice(error.message, 'error')));
+els.panelOpen.addEventListener('click', () => {
+  setPanel('details');
+  els.detailsToggle.focus({ preventScroll: true });
+});
 for (const [mode, button] of [['details', els.detailsToggle], ['preview', els.previewToggle]]) {
-  button.addEventListener('click', (event) => {
-    setPanel(state.panelMode === mode ? null : mode);
-    if (state.panelMode && event.detail === 0) els.panelResize.focus();
+  button.addEventListener('click', () => {
+    if (state.panelMode !== mode) setPanel(mode);
+  });
+  button.addEventListener('keydown', (event) => {
+    if (els.previewToggle.hidden) return;
+    let target;
+    if (event.key === 'Home') target = els.detailsToggle;
+    else if (event.key === 'End') target = els.previewToggle;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      target = button === els.detailsToggle ? els.previewToggle : els.detailsToggle;
+    } else return;
+    event.preventDefault();
+    target.focus();
   });
 }
 els.panelClose.addEventListener('click', closePanel);

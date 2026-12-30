@@ -134,7 +134,9 @@ Other limits:
 
 ## File panel
 
-The editor starts with the panel closed. Choose **Details** for file information or **Preview** to render Markdown. Drag the divider to resize the panel. If you open it with the keyboard, use the arrow keys to move the divider and Escape to close the panel. On narrow screens the panel sits below the editor.
+The first file opens with **Details** visible. Use **Copy link** to copy the CMS address or choose **Preview** to render Markdown. Close the panel for more writing space. It stays closed as you switch files. The panel icon in the toolbar reopens **Details**. On narrow screens the panel sits below the editor.
+
+Use the left and right arrow keys to move between tabs, then Enter or Space to select one. Drag the divider to resize the panel or focus it and use the arrow keys. Escape closes the panel when focus is inside it.
 
 Details uses local Git metadata to link tracked files to GitHub. It checks the nearest repository, including submodules, and prefers the `origin` remote. No request goes to GitHub until you follow the link. A local branch or commit may not have been pushed yet.
 
