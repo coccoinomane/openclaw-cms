@@ -46,7 +46,7 @@ before(async () => {
 after(async () => { await app?.close(); if (temp) await fs.rm(temp, { recursive: true, force: true }); });
 
 test('Basic Auth protects page, API, health, raw and Monaco assets', async () => {
-  for (const url of ['/', '/api/files', '/healthz', '/api/raw/topics/topic.md', '/monaco/vs/loader.js', '/app.js', '/styles.css']) {
+  for (const url of ['/', '/api/files', '/api/github?path=topics/topic.md', '/healthz', '/api/raw/topics/topic.md', '/monaco/vs/loader.js', '/app.js', '/styles.css']) {
     const response = await app.inject({ url });
     assert.equal(response.statusCode, 401, url);
     assert.match(response.headers['www-authenticate'], /Basic/);
@@ -79,6 +79,16 @@ test('read and raw API return content without internal filesystem paths', async 
 test('rejects traversal, unknown roots, hidden files, symlinks and hardlinks', async () => {
   for (const p of ['../outside/secret.md', 'topics/../outside/secret.md', '/topics/topic.md', 'topics\\topic.md', 'topics//topic.md']) assert.equal((await request(fileUrl(p))).statusCode, 400, p);
   for (const p of ['outside/secret.md', 'topics/.hidden.md', 'topics/credentials/private.md', 'topics/file-link.md', 'topics/internal-link.md', 'topics/dir-link/secret.md', 'linked/topic.md', 'topics/hardlink.md', 'agent-main/random.md', 'agent-main/skills/hidden/SKILL.md', 'agent-main/memory/2026-11-01.md']) assert.equal((await request(fileUrl(p))).statusCode, 403, p);
+});
+
+test('GitHub lookup requires the same access as opening a file', async () => {
+  for (const p of ['../test.md', 'topics/file-link.md', 'topics/hardlink.md', 'agent-main/skills/hidden/SKILL.md', 'outside/secret.md', 'topics/missing.md']) {
+    const url = '/api/github?path=' + encodeURIComponent(p);
+    const denied = await request(url);
+    assert.equal(denied.statusCode, (await request(fileUrl(p))).statusCode);
+    assert.ok(denied.statusCode >= 400 && !denied.body.includes(temp));
+  }
+  assert.deepEqual((await request('/api/github?path=readonly/a.md')).json(), { ok: true, url: null });
 });
 
 test('saves with matching hash, detects conflicts and keeps API hash optional', async () => {

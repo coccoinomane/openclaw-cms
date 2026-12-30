@@ -132,6 +132,12 @@ Other limits:
 - `host`: `127.0.0.1` or `::1` only.
 - `port`: default 8787; range 1–65535.
 
+## File panel
+
+The editor starts with the panel closed. Choose **Details** for file information or **Preview** to render Markdown. Drag the divider to resize the panel. If you open it with the keyboard, use the arrow keys to move the divider and Escape to close the panel. On narrow screens the panel sits below the editor.
+
+Details uses local Git metadata to link tracked files to GitHub. It checks the nearest repository, including submodules, and prefers the `origin` remote. No request goes to GitHub until you follow the link. A local branch or commit may not have been pushed yet.
+
 ## Save behavior and security
 
 Autosave uses a 1.2-second debounce. The browser sends a content hash, and conflicting changes return HTTP 409 instead of overwriting the new version. Direct API clients may omit the hash. Writes are serialized within this process, performed through temporary files and renamed over the existing file. The plugin checks again for concurrent changes before renaming; this is not a cross-process filesystem lock.
@@ -142,7 +148,7 @@ Basic Auth requires HTTPS for remote use. It does not encrypt credentials itself
 
 API writes require JSON plus `X-Context-CMS: 1`. Browser requests also undergo Origin and Fetch Metadata checks. No cross-origin API access is enabled. The browser editor sets the required header automatically.
 
-Token counts use the GPT-4o tokenizer (with a fallback encoding); they are estimates, not exact counts for every model. The existing editor interface remains in Italian; source labels are configurable.
+Token counts use the GPT-4o tokenizer (with a fallback encoding); they are estimates, not exact counts for every model. Source labels are configurable.
 
 ## Development and troubleshooting
 

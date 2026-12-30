@@ -59,28 +59,31 @@
         <div class="actions">
           <div id="saveStatus" class="save-status" aria-live="polite">Autosave off</div>
           <button id="copyLink" type="button" disabled>Copy link</button>
+          <button id="detailsToggle" type="button" aria-controls="panel" aria-expanded="false" disabled>Details</button>
+          <button id="previewToggle" type="button" aria-controls="panel" aria-expanded="false" hidden>Preview</button>
         </div>
       </section>
 
       <section id="notice" class="notice hidden" aria-live="polite"></section>
 
-      <section class="editor-grid" aria-label="Editor and review panel">
+      <section class="editor-grid" aria-label="File editor">
         <div id="editor" class="editor-surface editor-disabled" aria-label="Markdown editor" aria-disabled="true"></div>
         <textarea id="editorFallback" class="editor-fallback hidden" spellcheck="false" aria-hidden="true" tabindex="-1"></textarea>
-        <div id="panel" class="panel" role="region" aria-label="Review panel">
+        <div id="panelResize" role="separator" tabindex="0" aria-label="Resize file panel" aria-controls="panel" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="65" aria-valuenow="42" hidden></div>
+        <aside id="panel" class="panel" aria-labelledby="panelTitle" hidden>
           <div class="panel-titlebar">
-            <div>
-              <strong>Review panel</strong>
-              <span>Automatic preview</span>
-            </div>
+            <strong id="panelTitle"></strong>
+            <button type="button" id="panelClose" aria-label="Close file panel">×</button>
           </div>
-          <div class="panel-body panel-body-empty">
-            <div class="empty-state" role="status">
-              <strong>Open a file</strong>
-              <span>The Markdown preview loads automatically.</span>
+          <div id="panelBody" class="panel-body" tabindex="0">
+            <div id="details" hidden>
+              <h2 id="fileName"></h2>
+              <a id="githubLink" target="_blank" rel="noopener noreferrer" hidden>View on GitHub ↗</a>
+              <dl id="fileInfo"></dl>
             </div>
+            <article id="preview" class="preview" hidden></article>
           </div>
-        </div>
+        </aside>
       </section>
     </main>
   </div>
