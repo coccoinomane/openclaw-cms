@@ -28,6 +28,7 @@ const state = {
   activeCategory: 'all',
   sidebarConfig: null,
   expandedSections: new Set(),
+  expandedSkills: new Set(),
   expandedChipGroups: new Set(['Agenti personali', 'Sotto-agenti']),
   sidebarOpen: false,
   saving: false,
@@ -492,6 +493,19 @@ function folderName(relPath) {
   return parts.join('/') || 'root';
 }
 
+function skillEntries() {
+  const entries = new Map();
+  for (const file of state.files) {
+    if (!file.path.endsWith('/SKILL.md')) continue;
+    const [root, segment, ...rest] = file.path.split('/');
+    const kind = state.sidebarConfig?.rootKinds?.[root];
+    if (kind === 'skill' || (kind === 'workspace' && segment === 'skills' && rest.length >= 2)) {
+      entries.set(folderName(file.path), file);
+    }
+  }
+  return entries;
+}
+
 function buildTree(files) {
   const root = { name: '', children: new Map(), files: [], isRoot: true };
   if (!currentQuery() && state.activeCategory === 'extra-skills') {
@@ -541,10 +555,13 @@ function isFolderExpanded(folderPath, query) {
 function expandFoldersForPath(filePath) {
   if (!filePath) return;
   const parts = filePath.split('/');
+  const entries = skillEntries();
   let acc = '';
   for (let i = 0; i < parts.length - 1; i++) {
     acc = acc ? acc + '/' + parts[i] : parts[i];
     state.expandedSections.add(acc);
+    const entry = entries.get(acc);
+    if (entry && entry.path !== filePath) state.expandedSkills.add(acc);
   }
 }
 
@@ -727,7 +744,32 @@ function scheduleActiveFileScroll() {
   scheduleFrame(() => scheduleFrame(scrollActiveFileIntoView));
 }
 
-function renderTreeNode(node, folderPath, depth, query) {
+function renderSkill(child, path, name, depth, query, entries) {
+  const entry = entries.get(path);
+  const support = { ...child, files: child.files.filter(file => file.path !== entry.path) };
+  const hasSupport = support.files.length || support.children.size;
+  const active = state.current?.path === entry.path;
+  const supportMatch = query && !child.files.some(file => file.path === entry.path);
+  const expanded = Boolean(supportMatch || state.expandedSkills.has(path));
+  const id = 'support-' + encodeURIComponent(path);
+  const label = escapeHtml('Supporting files for ' + name);
+  return `
+    <div class="skill-row" style="padding-left:${depth * 16}px">
+      ${hasSupport ? `<button type="button" class="tree-folder-toggle skill-toggle" data-skill-key="${escapeHtml(path)}" aria-expanded="${expanded}" aria-controls="${id}" aria-label="${label}" title="${label}">
+        <span class="codicon codicon-chevron-right chevron" aria-hidden="true"></span>
+      </button>` : ''}
+      <button type="button" class="file-row ${active ? 'active' : ''}" data-path="${escapeHtml(entry.path)}" title="${escapeHtml(entry.path)}" aria-label="Open skill ${escapeHtml(name)}" aria-current="${active}">
+        <span class="codicon codicon-sparkle" aria-hidden="true"></span>
+        <span class="file-name">${highlightText(name)}</span>
+      </button>
+    </div>
+    ${hasSupport ? `<div id="${id}" class="tree-children" role="group" aria-label="${label}" ${expanded ? '' : 'hidden'}>
+      ${renderTreeNode(support, path, depth + 1, query, entries)}
+    </div>` : ''}
+  `;
+}
+
+function renderTreeNode(node, folderPath, depth, query, entries = skillEntries()) {
   const folders = sortedFolders(node);
   const files = sortedFiles(node);
   let html = '';
@@ -738,6 +780,10 @@ function renderTreeNode(node, folderPath, depth, query) {
     const targetId = folderId(childPath);
     const indent = depth * 16;
     const displayName = (depth === 0 && state.sidebarConfig?.folderLabels?.[name]) || name;
+    if (entries.has(childPath)) {
+      html += renderSkill(child, childPath, displayName, depth, query, entries);
+      continue;
+    }
     html += `
       <div class="tree-folder">
         <button type="button" class="tree-folder-toggle" data-folder-key="${escapeHtml(childPath)}" aria-expanded="${expanded}" aria-controls="${escapeHtml(targetId)}" style="padding-left:${indent}px">
@@ -746,7 +792,7 @@ function renderTreeNode(node, folderPath, depth, query) {
           <span class="tree-folder-name">${highlightText(displayName)}</span>
         </button>
         <div id="${escapeHtml(targetId)}" class="tree-children ${expanded ? '' : 'hidden'}" role="group" aria-label="${escapeHtml(displayName)}">
-          ${renderTreeNode(child, childPath, depth + 1, query)}
+          ${renderTreeNode(child, childPath, depth + 1, query, entries)}
         </div>
       </div>
     `;
@@ -1329,6 +1375,17 @@ function handleGlobalKeydown(event) {
 els.fileList.addEventListener('click', (event) => {
   if (event.target.closest('[data-clear-search]')) {
     clearSearch();
+    return;
+  }
+
+  const toggle = event.target.closest('[data-skill-key]');
+  if (toggle) {
+    const key = toggle.dataset.skillKey;
+    const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+    if (expanded) state.expandedSkills.add(key);
+    else state.expandedSkills.delete(key);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    document.getElementById(toggle.getAttribute('aria-controls')).hidden = !expanded;
     return;
   }
 

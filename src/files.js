@@ -132,6 +132,7 @@ export function createFileStore(config) {
     return { files: files.sort((a, b) => a.path.localeCompare(b.path)), sidebar: {
       groups, folderLabels: Object.fromEntries(config.roots.map(r => [r.id, r.label])),
       folderOrder: config.roots.map(r => r.id),
+      rootKinds: Object.fromEntries(config.roots.map(r => [r.id, r.kind])),
       extraSkillRoots: config.roots.filter(r => r.sourceGroup === 'extra-skills').map(r => r.id)
     } };
   }
