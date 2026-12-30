@@ -78,6 +78,18 @@ test('the first document opens Details without requesting a Markdown preview', a
   assert.deepEqual(requests.map(r => r.url.split('?')[0]), ['/api/file', '/api/github']);
 });
 
+test('mobile opens the document without fetching panel data', async () => {
+  const { context, requests, state } = panelHarness();
+  state.current = null;
+  context.isMobileSidebar = () => true;
+  context.setSidebarOpen = () => {};
+  const opening = context.openFile('root/notes.md');
+  requests[0].resolve(payload('root/notes.md'));
+  assert.equal(await opening, true);
+  assert.equal(context.els.panel.hidden, true);
+  assert.equal(requests.length, 1);
+});
+
 test('opening, saving and reloading from disk do not render a closed panel', async () => {
   const { context, requests, state } = panelHarness();
   const opening = context.openFile('root/B.md');

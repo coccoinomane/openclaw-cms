@@ -41,7 +41,7 @@ const state = {
   diskRefreshInFlight: false,
   autosaveTimer: null,
   savePromise: null,
-  lastSavedAt: null,
+  saveToastTimer: null,
   autosaveError: '',
   lastExternalChangeHash: '',
   lastAutoRefreshError: '',
@@ -64,6 +64,7 @@ const els = {
   editorHost: document.querySelector('#editor'),
   editorFallback: document.querySelector('#editorFallback'),
   panel: document.querySelector('#panel'),
+  panelDrawer: document.querySelector('#panelDrawer'),
   panelOpen: document.querySelector('#panelOpen'),
   mobileFileName: document.querySelector('#mobileFileName'),
   panelBody: document.querySelector('#panelBody'),
@@ -146,40 +147,25 @@ function hasPendingSave() {
   return Boolean(state.current) && (state.saving || Boolean(state.autosaveTimer) || isDirty());
 }
 
-function formatSaveTime(date) {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-function updateSaveStatus() {
-  if (!els.saveStatus) return;
-
-  let message = 'Autosave off';
-  let kind = '';
-
-  if (state.current) {
-    if (state.current.readOnly) {
-      message = 'Read-only';
-    } else if (state.saving) {
-      message = 'Autosave: saving…';
-      kind = 'pending';
-    } else if (state.autosaveError) {
-      message = 'Autosave failed';
-      kind = 'error';
-    } else if (isDirty() || state.autosaveTimer) {
-      message = 'Autosave: changes pending';
-      kind = 'pending';
-    } else if (state.lastSavedAt) {
-      message = `Autosaved at ${formatSaveTime(state.lastSavedAt)}`;
-      kind = 'ok';
-    } else {
-      message = 'Autosave on';
-      kind = 'ok';
-    }
+function updateSaveStatus(saved = false) {
+  const { current, autosaveError, saveConflict } = state;
+  if (!current || current.readOnly || autosaveError || saveConflict || isDirty()) {
+    window.clearTimeout(state.saveToastTimer);
+    state.saveToastTimer = null;
+    els.saveStatus.textContent = current?.readOnly ? 'Read-only' : '';
+    els.saveStatus.classList.remove('saved');
+  } else if (saved) {
+    window.clearTimeout(state.saveToastTimer);
+    els.saveStatus.textContent = 'Saved';
+    els.saveStatus.classList.add('saved');
+    state.saveToastTimer = window.setTimeout(() => {
+      els.saveStatus.textContent = '';
+      els.saveStatus.classList.remove('saved');
+      state.saveToastTimer = null;
+    }, 2000);
+  } else if (!state.saveToastTimer) {
+    els.saveStatus.textContent = '';
   }
-
-  els.saveStatus.textContent = message;
-  els.saveStatus.className = `save-status ${kind}`.trim();
 }
 
 function scheduleAutosave({ delay = AUTOSAVE_DEBOUNCE_MS } = {}) {
@@ -253,7 +239,8 @@ function focusDrawerSearch() {
 
 function syncSidebarMode() {
   const mobile = isMobileSidebar();
-  els.panelResize.setAttribute('aria-orientation', mobile ? 'horizontal' : 'vertical');
+  if (mobile) els.panelOpen.setAttribute('aria-haspopup', 'dialog');
+  else els.panelOpen.removeAttribute('aria-haspopup');
   const open = mobile && state.sidebarOpen;
 
   if (!mobile) state.sidebarOpen = false;
@@ -482,6 +469,10 @@ function setPanel(mode) {
 }
 
 function closePanel() {
+  if (els.panelDrawer.open) {
+    els.panelDrawer.close();
+    els.panelResize.after(els.panel);
+  }
   setPanel(null);
   els.panelOpen.focus({ preventScroll: true });
 }
@@ -493,10 +484,9 @@ function resizePanel(percent) {
 }
 
 function handleResizeKey(event) {
-  const mobile = isMobileSidebar();
   const size = Number(els.panelResize.getAttribute('aria-valuenow'));
-  if (event.key === (mobile ? 'ArrowUp' : 'ArrowLeft')) resizePanel(size + 2);
-  else if (event.key === (mobile ? 'ArrowDown' : 'ArrowRight')) resizePanel(size - 2);
+  if (event.key === 'ArrowLeft') resizePanel(size + 2);
+  else if (event.key === 'ArrowRight') resizePanel(size - 2);
   else if (event.key === 'Home') resizePanel(30);
   else if (event.key === 'End') resizePanel(65);
   else return;
@@ -988,13 +978,13 @@ function updateDirtyState() {
   }
 
   const changed = isDirty();
+  els.mobileFileName.textContent = baseName(state.current.path) + (changed ? ' *' : '');
   els.currentPath.textContent = `${state.current.path}${changed ? ' *' : ''}`;
   document.title = `${changed ? '* ' : ''}${state.current.path} · OpenClaw CMS`;
   updateSaveStatus();
 }
 
 function handleEditorContentChange() {
-  if (state.autosaveError) state.autosaveError = '';
   updateDirtyState();
   scheduleAutosave();
 }
@@ -1155,9 +1145,14 @@ async function openFile(path, options = {}) {
   clearAutosaveTimer();
   state.autosaveError = '';
   state.saveConflict = false;
-  state.lastSavedAt = null;
+  if (state.saveToastTimer) {
+    window.clearTimeout(state.saveToastTimer);
+    state.saveToastTimer = null;
+    els.saveStatus.textContent = '';
+    els.saveStatus.classList.remove('saved');
+  }
   if (!preserveNotice) setNotice('');
-  const panelMode = state.current ? state.panelMode : 'details';
+  const panelMode = state.current ? state.panelMode : (isMobileSidebar() ? null : 'details');
   state.current = payload.file;
   state.original = payload.content;
   state.baseHash = payload.hash;
@@ -1322,7 +1317,10 @@ async function performSaveCurrent({ automatic = true } = {}) {
     state.original = nextContent;
     state.saveConflict = false;
     state.baseHash = payload.hash || state.baseHash;
-    state.lastSavedAt = new Date();
+    if (automatic) {
+      if (hadAutosaveError) setNotice('');
+      updateSaveStatus(true);
+    }
     state.lastExternalChangeHash = '';
 
     try {
@@ -1341,9 +1339,7 @@ async function performSaveCurrent({ automatic = true } = {}) {
     if (state.panelMode === 'details') renderDetails();
     if (state.panelMode === 'preview') showPreview();
 
-    if (!automatic || hadAutosaveError) {
-      setNotice(automatic ? 'Autosave resumed.' : payload.message, 'ok');
-    }
+    if (!automatic) setNotice(payload.message, 'ok');
     return true;
   } catch (error) {
     state.autosaveError = error.message;
@@ -1383,7 +1379,7 @@ function isSaveShortcut(event) {
 function handleGlobalKeydown(event) {
   const rawKey = String(event.key || '');
   if (
-    rawKey === '/' &&
+    rawKey === '/' && !els.panelDrawer.open &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
@@ -1473,7 +1469,18 @@ els.clearFilter.addEventListener('click', () => clearSearch());
 els.copyLink.addEventListener('click', () => copyDeepLink().catch((error) => setNotice(error.message, 'error')));
 els.panelOpen.addEventListener('click', () => {
   setPanel('details');
+  if (isMobileSidebar()) {
+    els.panelDrawer.append(els.panel);
+    els.panelDrawer.showModal();
+  }
   els.detailsToggle.focus({ preventScroll: true });
+});
+els.panelDrawer.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closePanel();
+});
+els.panelDrawer.addEventListener('click', (event) => {
+  if (event.target === els.panelDrawer) closePanel();
 });
 for (const [mode, button] of [['details', els.detailsToggle], ['preview', els.previewToggle]]) {
   button.addEventListener('click', () => {
@@ -1499,12 +1506,10 @@ els.panelResize.addEventListener('pointerdown', (event) => {
 els.panelResize.addEventListener('pointermove', (event) => {
   if (!els.panelResize.hasPointerCapture(event.pointerId)) return;
   const box = els.panel.parentElement.getBoundingClientRect();
-  resizePanel(100 * (isMobileSidebar()
-    ? (box.bottom - event.clientY) / box.height
-    : (box.right - event.clientX) / box.width));
+  resizePanel(100 * (box.right - event.clientX) / box.width);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && state.panelMode && !state.sidebarOpen && !event.defaultPrevented && !shouldIgnoreSearchShortcutTarget(event.target)) {
+  if (event.key === 'Escape' && state.panelMode && !els.panelDrawer.open && !state.sidebarOpen && !event.defaultPrevented && !shouldIgnoreSearchShortcutTarget(event.target)) {
     event.preventDefault();
     closePanel();
   }
@@ -1518,7 +1523,17 @@ window.addEventListener('keydown', handleGlobalKeydown, { capture: true });
 window.addEventListener('resize', syncEditorOptionsForViewport);
 
 if (MOBILE_SIDEBAR_MEDIA) {
+  let desktopPanelMode = 'details';
   const handleSidebarMediaChange = () => {
+    if (state.current) {
+      if (isMobileSidebar()) {
+        desktopPanelMode = state.panelMode;
+        if (state.panelMode) closePanel();
+      } else {
+        if (els.panelDrawer.open) closePanel();
+        setPanel(desktopPanelMode);
+      }
+    }
     syncSidebarMode();
     syncEditorOptionsForViewport();
   };

@@ -134,7 +134,7 @@ Other limits:
 
 ## File panel
 
-The first file opens with **Details** visible. Use **Copy link** to copy the CMS address or choose **Preview** to render Markdown. Close the panel for more writing space. It stays closed as you switch files. The panel icon in the toolbar reopens **Details**. On narrow screens the panel sits below the editor.
+On desktop, the first file opens with **Details** visible. Use **Copy link** to copy the CMS address or choose **Preview** to render Markdown. Close the panel for more writing space. It stays closed as you switch files. The panel icon in the toolbar reopens **Details**. On screens up to 820 px wide the document fills the editor. Tap the panel icon to open a drawer from the right. Tap outside it, use the close button or press Escape to return to the document.
 
 Use the left and right arrow keys to move between tabs, then Enter or Space to select one. Drag the divider to resize the panel or focus it and use the arrow keys. Escape closes the panel when focus is inside it.
 
@@ -142,7 +142,7 @@ Details uses local Git metadata to link tracked files to GitHub. It checks the n
 
 ## Save behavior and security
 
-Autosave uses a 1.2-second debounce. The browser sends a content hash, and conflicting changes return HTTP 409 instead of overwriting the new version. Direct API clients may omit the hash. Writes are serialized within this process, performed through temporary files and renamed over the existing file. The plugin checks again for concurrent changes before renaming; this is not a cross-process filesystem lock.
+Autosave waits for a 1.2-second pause in typing. A brief **Saved** confirmation appears after the server saves the latest edit. Errors stay visible. The browser sends a content hash, and conflicting changes return HTTP 409 instead of overwriting the new version. Direct API clients may omit the hash. Writes are serialized within this process, performed through temporary files and renamed over the existing file. The plugin checks again for concurrent changes before renaming; this is not a cross-process filesystem lock.
 
 Preview disables raw HTML. A small heuristic secret scanner blocks some suspicious saves; it is not a guarantee that files contain no secrets, and it does not redact existing content. Expose only directories suitable for all CMS users. Never use the CMS as an isolation barrier against a hostile local process that can rename its source directories.
 

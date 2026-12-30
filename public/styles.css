@@ -722,6 +722,7 @@ h1 {
 }
 
 .actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -729,26 +730,38 @@ h1 {
 }
 
 .save-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   color: var(--ink-2);
   font-size: 12px;
   white-space: nowrap;
 }
 
-.save-status.ok::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
+.save-status.saved {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--r);
+  background: var(--sb);
+  color: var(--surface);
+  font-weight: 500;
+  pointer-events: none;
 }
 
-.save-status.pending { color: var(--accent-ink); }
-.save-status.error { color: var(--danger); font-weight: 600; }
+.save-status.saved::before {
+  content: '';
+  width: 10px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-45deg);
+}
 
-.main:has(#panel:not([hidden])) :is(#panelOpen, .meta) { display: none; }
+.main:has(.editor-grid > #panel:not([hidden])) :is(#panelOpen, .meta) { display: none; }
 
 .notice {
   overflow-wrap: anywhere;
@@ -820,6 +833,8 @@ h1 {
 #editor .monaco-editor-background { border-radius: 0; }
 
 #editor .monaco-scrollable-element { overscroll-behavior: auto; }
+/* Tapping the document already focuses the editor on touch devices. */
+#editor .iPadShowKeyboard { display: none; }
 
 @media (pointer: coarse) {
   #editor {
@@ -1168,23 +1183,31 @@ h1 {
 
   .mobile-menu-text { display: none; }
 
-  .editor-grid {
-    flex: 1;
-    flex-direction: column;
-  }
+  .editor-grid { flex: 1; }
+  #panelResize { display: none; }
 
-  #panelResize {
-    cursor: row-resize;
-    flex-basis: 20px;
-    background-size: 100% 1px;
+  #panelDrawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    width: min(90vw, 26rem);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    background: var(--surface);
+    color: var(--ink);
+    overscroll-behavior: contain;
   }
-  #panelResize::after { width: 36px; height: 4px; }
+  #panelDrawer::backdrop { background: rgb(15 23 42 / 40%); }
+  #panelDrawer .panel { height: 100%; }
+  #panelDrawer .panel-body { overscroll-behavior: contain; }
   .panel-titlebar { padding: 0 8px 0 16px; }
   .panel-body { padding: 16px; }
   .panel-icon { flex-shrink: 0; height: 44px; width: 44px; }
   .file-actions > * { min-height: 44px; }
   .current-path { font-size: 14px; }
-  .save-status { white-space: normal; max-width: 9rem; }
 }
 
 @media (max-width: 620px) {
@@ -1194,7 +1217,6 @@ h1 {
   #mobileFileName { display: block; }
   .actions { max-width: 46%; min-width: 0; }
   .save-status { font-size: 11px; overflow-wrap: anywhere; }
-  .save-status.ok::before { flex-shrink: 0; }
 }
 
 @media (pointer: coarse), (max-width: 820px) {
@@ -1214,6 +1236,14 @@ h1 {
   .explorer-card, .file-list { flex: none; overflow: visible; }
   .file-list { padding-bottom: 16px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #panelDrawer[open] { animation: reveal-panel 180ms ease-out; }
+  .save-status.saved { animation: confirm-save 130ms ease-out; }
+}
+
+@keyframes reveal-panel { from { transform: translateX(100%); } }
+@keyframes confirm-save { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
