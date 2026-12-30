@@ -118,9 +118,9 @@ export function createFileStore(config) {
       }
       (root.agentType === 'personal' || (root.agentType === 'auto' && hasSoul) ? personal : service).push(root);
     }
-    const groups = [{ key: 'all', label: 'Tutto', type: 'all' }];
-    if (personal.length) groups.push({ header: 'Agenti personali', chips: personal.map(r => ({ key: r.id, label: r.label })) });
-    if (service.length) groups.push({ header: 'Sotto-agenti', chips: service.map(r => ({ key: r.id, label: r.label })) });
+    const groups = [{ key: 'all', label: 'All', type: 'all' }];
+    if (personal.length) groups.push({ header: 'Personal agents', chips: personal.map(r => ({ key: r.id, label: r.label })) });
+    if (service.length) groups.push({ header: 'Sub-agents', chips: service.map(r => ({ key: r.id, label: r.label })) });
     const sharedChips = [], seenGroups = new Set();
     for (const root of config.roots.filter(r => r.kind !== 'workspace')) {
       const key = root.sourceGroup || root.id;
@@ -128,7 +128,7 @@ export function createFileStore(config) {
       seenGroups.add(key);
       sharedChips.push({ key, label: key === 'extra-skills' ? 'Extra skills' : root.label });
     }
-    if (sharedChips.length) groups.push({ header: 'Contesto condiviso', chips: sharedChips });
+    if (sharedChips.length) groups.push({ header: 'Shared context', chips: sharedChips });
     return { files: files.sort((a, b) => a.path.localeCompare(b.path)), sidebar: {
       groups, folderLabels: Object.fromEntries(config.roots.map(r => [r.id, r.label])),
       folderOrder: config.roots.map(r => r.id),
@@ -153,7 +153,7 @@ export function createFileStore(config) {
     const current = await read(virtual);
     if (current.file.readOnly) throw error('This source is read-only.', 403);
     if (Buffer.byteLength(content, 'utf8') > config.maxFileBytes) throw error('Content exceeds the configured size limit.', 413);
-    if (baseHash && current.hash !== baseHash) throw error('Il file è cambiato su disco dopo il caricamento. Ricarica prima di salvare.', 409);
+    if (baseHash && current.hash !== baseHash) throw error('The file changed on disk. Reload it before saving.', 409);
     if (current.content === content) return { noChange: true, hash: current.hash };
     const tmp = path.join(path.dirname(current.file.abs), `.cms-${crypto.randomUUID()}.tmp`);
     try {

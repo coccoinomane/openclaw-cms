@@ -291,11 +291,11 @@ button.primary:not(:disabled):hover {
   flex-shrink: 0;
 }
 
-.chips-tutto {
+.chips-all {
   padding: 0 2px 2px;
 }
 
-.chips-tutto .category-chip {
+.chips-all .category-chip {
   width: 100%;
 }
 

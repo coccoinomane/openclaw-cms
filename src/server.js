@@ -130,23 +130,23 @@ function enqueueSave(work) {
 
 async function serveStaticAsset(rootPath, requestedPath) {
   const normalized = normalizeRelative(requestedPath);
-  if (!normalized) throw Object.assign(new Error('Asset non valido.'), { statusCode: 400 });
+  if (!normalized) throw Object.assign(new Error('Invalid asset.'), { statusCode: 400 });
 
   const absPath = path.resolve(rootPath, normalized);
   const realRoot = await fs.realpath(rootPath);
   const realFile = await fs.realpath(absPath).catch(() => null);
 
   if (!realFile) {
-    throw Object.assign(new Error('Asset non trovato.'), { statusCode: 404 });
+    throw Object.assign(new Error('Asset not found.'), { statusCode: 404 });
   }
 
   if (realFile !== realRoot && !realFile.startsWith(realRoot + path.sep)) {
-    throw Object.assign(new Error('Asset fuori percorso.'), { statusCode: 403 });
+    throw Object.assign(new Error('Asset path outside the allowed directory.'), { statusCode: 403 });
   }
 
   const stat = await fs.stat(realFile);
   if (!stat.isFile()) {
-    throw Object.assign(new Error('Asset non disponibile.'), { statusCode: 404 });
+    throw Object.assign(new Error('Asset unavailable.'), { statusCode: 404 });
   }
 
   return { realFile, ext: path.extname(realFile).toLowerCase() };
@@ -257,10 +257,10 @@ app.post('/api/diff', async (request) => {
 app.post('/api/save', async (request) => enqueueSave(async () => {
   const content = bodyContent(request);
   const hits = SECRET_PATTERNS.filter(pattern => pattern.re.test(content)).map(pattern => pattern.name);
-  if (hits.length) throw Object.assign(new Error('Possibile secret rilevato: salvataggio bloccato.'), { statusCode: 422, details: hits });
+  if (hits.length) throw Object.assign(new Error('Save blocked: possible secret detected.'), { statusCode: 422, details: hits });
   if (request.body.baseHash !== undefined && typeof request.body.baseHash !== 'string') throw Object.assign(new Error('Invalid baseHash.'), { statusCode: 400 });
   const result = await store.save(request.body?.path, content, request.body?.baseHash);
-  return { ok: true, ...result, message: result.noChange ? 'Nessuna modifica da salvare.' : 'Salvato su filesystem.', editedBy: request.cmsUser || 'external', tokens: countTokens(content) };
+  return { ok: true, ...result, message: result.noChange ? 'No changes to save.' : 'Saved to disk.', editedBy: request.cmsUser || 'external', tokens: countTokens(content) };
 }));
 app.get('/api/raw/*', async (request, reply) => {
   const { content } = await store.read(request.params['*']);
